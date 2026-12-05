@@ -4,11 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0d0f12">
-  <title>PPE Guard</title>
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#080d14">
+  <title>Vig.IA Industrial</title>
+  <link rel="icon" href="/static/img/mark-64.png" type="image/png">
   <link rel="preload" href="/static/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/static/fonts/stencil-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/app.css">
   <script>
     try { const t = localStorage.getItem("ppe-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
@@ -77,22 +76,22 @@
 
   <div class="shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#/live" aria-label="PPE Guard home">
-        <img src="/static/favicon.svg" alt="" width="34" height="34">
-        <span class="brand-text"><strong>PPE<b>GUARD</b></strong><small id="site-name">&nbsp;</small></span>
+      <a class="brand" href="#/live" aria-label="Vig.IA Industrial home">
+        <img src="/static/img/mark.png" alt="" width="38" height="38">
+        <span class="brand-text"><strong>Vig<b>.IA</b><span>Industrial</span></strong><small id="site-name">&nbsp;</small></span>
       </a>
       <nav class="nav" aria-label="Main">
         <span class="nav-section">Monitor</span>
-        <a href="#/live" data-nav="live"><span class="code">A-01</span><svg class="ic"><use href="#i-live"/></svg><span>Live</span><span class="nav-live" aria-hidden="true"></span></a>
-        <a href="#/violations" data-nav="violations"><span class="code">A-02</span><svg class="ic"><use href="#i-alert"/></svg><span>Violations</span><span class="nav-badge" id="badge-unack" hidden></span></a>
-        <a href="#/emergencies" data-nav="emergencies"><span class="code">A-03</span><svg class="ic"><use href="#i-shield-alert"/></svg><span>Emergencias</span><span class="nav-badge" id="badge-emergencies" hidden></span></a>
+        <a href="#/live" data-nav="live"><svg class="ic"><use href="#i-live"/></svg><span>Live</span><span class="nav-live" aria-hidden="true"></span></a>
+        <a href="#/violations" data-nav="violations"><svg class="ic"><use href="#i-alert"/></svg><span>Violations</span><span class="nav-badge" id="badge-unack" hidden></span></a>
+        <a href="#/emergencies" data-nav="emergencies"><svg class="ic"><use href="#i-shield-alert"/></svg><span>Emergencias</span><span class="nav-badge" id="badge-emergencies" hidden></span></a>
         <span class="nav-section">Insight</span>
-        <a href="#/analytics" data-nav="analytics"><span class="code">B-01</span><svg class="ic"><use href="#i-chart"/></svg><span>Analytics</span></a>
-        <a href="#/reports" data-nav="reports"><span class="code">B-02</span><svg class="ic"><use href="#i-report"/></svg><span>Reports</span></a>
-        <a href="#/analyze" data-nav="analyze"><span class="code">B-03</span><svg class="ic"><use href="#i-upload"/></svg><span>Analyze</span></a>
+        <a href="#/analytics" data-nav="analytics"><svg class="ic"><use href="#i-chart"/></svg><span>Analytics</span></a>
+        <a href="#/reports" data-nav="reports"><svg class="ic"><use href="#i-report"/></svg><span>Reports</span></a>
+        <a href="#/analyze" data-nav="analyze"><svg class="ic"><use href="#i-upload"/></svg><span>Analyze</span></a>
         <span class="nav-section">System</span>
-        <a href="#/audio" data-nav="audio"><span class="code">S-00</span><svg class="ic"><use href="#i-mic"/></svg><span>Audio</span><span class="nav-badge" id="badge-audio" hidden></span></a>
-        <a href="#/settings" data-nav="settings"><span class="code">S-01</span><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
+        <a href="#/audio" data-nav="audio"><svg class="ic"><use href="#i-mic"/></svg><span>Audio</span><span class="nav-badge" id="badge-audio" hidden></span></a>
+        <a href="#/settings" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
       </nav>
       <div class="sidebar-foot">
         <div class="sys">
@@ -108,7 +107,7 @@
 
     <header class="topbar">
       <button class="icon-btn" id="menu-btn" type="button" aria-label="Open menu"><svg class="ic"><use href="#i-menu"/></svg></button>
-      <span class="topbar-title"><img src="/static/favicon.svg" alt="" width="26" height="26"> PPE<b>GUARD</b></span>
+      <span class="topbar-title"><img src="/static/img/mark.png" alt="" width="28" height="28"><span>Vig<b>.IA</b> Industrial</span></span>
       <span class="conn" id="conn-m"><i></i></span>
     </header>
     <div class="scrim" id="scrim" hidden></div>

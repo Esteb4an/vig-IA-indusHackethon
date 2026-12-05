@@ -82,7 +82,7 @@ function kpis(s) {
 export async function mount(main) {
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Sheet A-01 · Monitor</div><h1>Live</h1><p>Every camera, its workers and what they're missing, as it happens.</p></div>
+      <div><div class="eyebrow">Monitor</div><h1>Live</h1><p>Every camera, its workers and what they're missing, as it happens.</p></div>
       <div class="actions">
         <button class="btn" id="start-all">${icon("play", "ic-sm")}Start all</button>
         <a class="btn" href="#/settings/cameras">${icon("plus", "ic-sm")}Add camera</a>

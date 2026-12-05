@@ -89,7 +89,7 @@ export async function mount(main, [openId]) {
   let current = openId || jobs[0]?.id || null;
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Sheet B-03 · Tools</div><h1>Analyze</h1><p>Check a photo or a video file. Results use the same model and PPE rules as the cameras.</p></div>
+      <div><div class="eyebrow">Tools</div><h1>Analyze</h1><p>Check a photo or a video file. Results use the same model and PPE rules as the cameras.</p></div>
     </div>
     <div class="analyze-layout">
       <div class="stack">

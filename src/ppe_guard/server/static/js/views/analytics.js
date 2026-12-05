@@ -18,7 +18,7 @@ export async function mount(main, _params, query) {
   const f = { days: Number(query.get("days")) || 7, camera_id: query.get("camera_id") || "" };
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Sheet B-01 · Insight</div><h1>Analytics</h1><p>How compliance is trending, and when and where violations happen.</p></div>
+      <div><div class="eyebrow">Insight</div><h1>Analytics</h1><p>How compliance is trending, and when and where violations happen.</p></div>
       <div class="actions">
         <div class="seg" id="range">${[7, 30, 90].map((d) => html`<button data-days="${d}">${d} days</button>`)}</div>
         <select id="cam" style="width:auto"><option value="">All cameras</option>${cams.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
