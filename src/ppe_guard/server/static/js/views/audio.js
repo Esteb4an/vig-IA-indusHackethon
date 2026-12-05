@@ -88,6 +88,16 @@ export async function mount(el) {
             <span>Alert cooldown (s) <span class="text-2">min seconds between alerts</span></span>
             <input type="number" name="cooldown" value="10" min="1" max="300" step="1">
           </label>
+          <label class="field yamnet-field">
+            <span>Clasificación inteligente YAMNet</span>
+            <div class="yamnet-toggle">
+              <label class="toggle-switch">
+                <input type="checkbox" name="use_yamnet" id="use_yamnet">
+                <span class="toggle-slider"></span>
+              </label>
+              <span class="text-2 small">Distingue gritos, explosiones, disparos y más (requiere TensorFlow)</span>
+            </div>
+          </label>
           <div class="field-row">
             <button class="btn primary" type="submit">${icon("play")} Start listening</button>
           </div>
@@ -113,6 +123,9 @@ export async function mount(el) {
           <span class="worker-name">${statusDot(w.status)} ${icon("radio")} ${w.device_name}</span>
           <span class="pill ${w.status === "running" ? "good" : w.status === "error" ? "bad" : ""}">
             ${w.status}
+          </span>
+          <span class="pill ${w.use_yamnet ? "good" : "muted"}" title="${w.use_yamnet ? "YAMNet activo — diferencia gritos, explosiones, disparos" : "Solo volumen — sin clasificación"}">
+            ${w.use_yamnet ? "🧠 YAMNet ON" : "📊 Solo volumen"}
           </span>
           <button class="btn danger sm" data-stop="${w.device_id}" title="Stop and remove">${icon("stop")} Stop</button>
         </div>
@@ -164,6 +177,13 @@ export async function mount(el) {
   // ---- events ----------------------------------------------------------------------
 
   function bindEvents() {
+    // Restore toggle state from active worker if any
+    const activeWorker = workers.find(w => w.status === "running");
+    if (activeWorker) {
+      const toggle = $("#use_yamnet", el);
+      if (toggle) toggle.checked = activeWorker.use_yamnet;
+    }
+
     // Form submit — start new worker
     const form = $("#add-form", el);
     if (form) {
@@ -182,7 +202,7 @@ export async function mount(el) {
               volume_threshold: parseFloat(data.get("volume_threshold")),
               confirm_seconds: parseFloat(data.get("confirm_seconds")),
               cooldown: parseFloat(data.get("cooldown")),
-              use_yamnet: false,
+              use_yamnet: form.querySelector("#use_yamnet").checked,
             },
           });
           toast(`Listening on ${devName}`, "good");
@@ -220,7 +240,7 @@ export async function mount(el) {
     }
   });
 
-  // ---- periodic RMS poll (fallback if server doesn't push rms events) --------------
+  // ---- periodic RMS poll --------------------------------------------------------
   let rmsTimer = setInterval(async () => {
     for (const w of workers) {
       if (w.status !== "running") continue;
@@ -228,9 +248,9 @@ export async function mount(el) {
         const info = await api(`/api/audio/${w.device_id}`);
         updateRms(w.device_id, info.rms ?? 0, info.volume_threshold);
         w.rms = info.rms;
-      } catch { /* ignore */ }
+      } catch { /* ignore offline */ }
     }
-  }, 500);
+  }, 1000);
 
   // ---- boot ------------------------------------------------------------------------
   await loadAll();

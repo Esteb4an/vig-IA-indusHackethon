@@ -171,6 +171,7 @@ class AudioWorker:
         self._yamnet_buffer = np.zeros(0, dtype=np.float32)
 
         self._above_since: float | None = None
+        self._last_loud_event_id: str | None = None   # id del último evento loud, para que YAMNet lo reemplace
 
         # Audio clip recorder
         self._clip_recorder: AudioClipRecorder | None = None
@@ -288,20 +289,28 @@ class AudioWorker:
         if self._yamnet is not None:
             self._yamnet_buffer = np.concatenate([self._yamnet_buffer, chunk])
             if len(self._yamnet_buffer) >= YAMNET_SAMPLES:
-                self._run_yamnet(self._yamnet_buffer[:YAMNET_SAMPLES], rms, now)
+                window = self._yamnet_buffer[:YAMNET_SAMPLES].copy()
                 self._yamnet_buffer = self._yamnet_buffer[YAMNET_SAMPLES:]
+                # Run YAMNet in a separate thread so it never blocks audio capture
+                threading.Thread(
+                    target=self._run_yamnet,
+                    args=(window, rms, now),
+                    daemon=True,
+                ).start()
 
     def _on_loud_event(self, chunk: np.ndarray, rms: float, now: float) -> None:
-        """Volume-based trigger when YAMNet is not available or not yet classified."""
-        if self._yamnet is not None:
-            return   # let YAMNet handle classification instead
-        self._raise_event(
+        """Volume-based trigger. If YAMNet is active, registers a preliminary 'loud'
+        event that YAMNet can upgrade to 'scream' or 'explosion' within 2 seconds."""
+        event_id = self._raise_event(
             kind="loud",
-            label="Loud noise detected",
+            label="Ruido fuerte detectado",
             confidence=min(rms / self.cfg.volume_threshold, 1.0),
             rms=rms,
             now=now,
         )
+        # If YAMNet is active, remember this event so it can be upgraded
+        if self._yamnet is not None and event_id:
+            self._last_loud_event_id = event_id
 
     def _run_yamnet(self, window: np.ndarray, rms: float, now: float) -> None:
         try:
@@ -315,22 +324,37 @@ class AudioWorker:
                 break
             if class_idx in ALERT_CLASSES:
                 kind = "scream" if class_idx in _SCREAM_CLASSES else "explosion"
-                # Get the label name from yamnet classes if available, else generic
                 label_map = {
-                    21: "Screaming", 22: "Child screaming", 23: "Shouting", 24: "Yell",
-                    73: "Crying", 429: "Explosion", 430: "Blast", 431: "Gunshot",
-                    432: "Fireworks", 433: "Cap gun", 396: "Loud boom",
+                    21: "Grito",
+                    22: "Grito de niño",
+                    23: "Alarido",
+                    24: "Llamado de auxilio",
+                    73: "Llanto",
+                    429: "Explosión",
+                    430: "Detonación",
+                    431: "Disparo",
+                    432: "Fuegos artificiales",
+                    433: "Pistola de juguete",
+                    396: "Estruendo fuerte",
                 }
-                label = label_map.get(class_idx, f"Audio event #{class_idx}")
-                self._raise_event(kind=kind, label=label, confidence=score, rms=rms, now=now)
-                break  # one event per window
+                label = label_map.get(class_idx, f"Sonido #{class_idx}")
+
+                # If there's a recent 'loud' event within 3 seconds, upgrade it
+                prev_id = self._last_loud_event_id
+                if prev_id and (now - self._last_alert) < 3.0:
+                    self._last_loud_event_id = None
+                    self._upgrade_event(prev_id, kind, label, score, now)
+                else:
+                    self._raise_event(kind=kind, label=label, confidence=score, rms=rms, now=now)
+                break
 
     def _raise_event(
         self, kind: str, label: str, confidence: float, rms: float, now: float
-    ) -> None:
+    ) -> str | None:
+        """Create and publish a new audio event. Returns the event id, or None if cooldown blocked it."""
         # Cooldown: don't flood with repeated alerts
         if now - self._last_alert < self.cfg.cooldown:
-            return
+            return None
         self._last_alert = now
 
         event = AudioEvent(
@@ -343,42 +367,72 @@ class AudioWorker:
             rms=rms,
             started_at=now,
         )
+        self._save_and_publish(event)
+        return event.id
+
+    def _upgrade_event(self, event_id: str, kind: str, label: str,
+                       confidence: float, now: float) -> None:
+        """YAMNet classified a previous 'loud' event — update it in DB and push via WebSocket."""
+        print(f"[ppe-guard audio] UPGRADED {event_id[:8]}… → {kind.upper()} — {label} (conf={confidence:.2f})")
+
+        # Update in memory
+        for ev in self.events:
+            if ev.id == event_id:
+                ev.kind = kind
+                ev.label = label
+                ev.confidence = confidence
+                break
+
+        # Update in database
+        if self._storage is not None:
+            try:
+                with self._storage._lock:
+                    self._storage._db.execute(
+                        "UPDATE emergencies SET kind=?, label=?, confidence=? WHERE id=?",
+                        (kind, label, round(confidence, 3), event_id)
+                    )
+                    self._storage._db.commit()
+            except Exception as e:
+                print(f"[ppe-guard audio] could not upgrade emergency: {e}")
+
+        # Push update to dashboard
+        self._publish({
+            "type": "audio_upgrade",
+            "event_id": event_id,
+            "kind": kind,
+            "label": label,
+            "confidence": round(confidence, 3),
+        })
+
+    def _save_and_publish(self, event: AudioEvent) -> None:
         self.events.append(event)
         print(
-            f"[ppe-guard audio] EVENT {kind.upper()} — {label} "
-            f"(rms={rms:.3f}, conf={confidence:.2f})"
+            f"[ppe-guard audio] EVENT {event.kind.upper()} — {event.label} "
+            f"(rms={event.rms:.3f}, conf={event.confidence:.2f})"
         )
+        self._publish({"type": "audio_event", "event": event.to_dict()})
 
-        payload = {
-            "type": "audio_event",
-            "event": event.to_dict(),
-        }
-        self._publish(payload)
-
-        # Save to database
         if self._storage is not None:
             try:
                 self._storage.add_emergency(event.to_dict())
             except Exception as e:
                 print(f"[ppe-guard audio] could not save emergency: {e}")
 
-        # Trigger audio clip recording
         if self._clip_recorder is not None:
             self._clip_recorder.trigger(event.to_dict())
 
-        # Reuse the alert dispatcher with a compatible payload shape
         alert_record = {
             "id": event.id,
             "kind": "audio",
-            "audio_kind": kind,
+            "audio_kind": event.kind,
             "camera_id": f"audio-{self.cfg.device_id}",
             "camera_name": f"Mic: {self.cfg.device_name}",
             "worker_key": "audio",
-            "missing": [label],
+            "missing": [event.label],
             "zone_id": None,
             "zone_name": None,
-            "started_at": now,
-            "last_seen": now,
+            "started_at": event.started_at,
+            "last_seen": event.started_at,
             "ended_at": None,
         }
         self._alerts.notify(alert_record)

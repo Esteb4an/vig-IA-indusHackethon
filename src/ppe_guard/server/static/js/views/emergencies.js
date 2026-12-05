@@ -8,10 +8,10 @@ function kindIcon(kind) {
   return "🔊";
 }
 
-function kindBadge(kind) {
-  if (kind === "scream")    return html`<span class="pill bad">🗣 Grito</span>`;
-  if (kind === "explosion") return html`<span class="pill bad">💥 Explosión</span>`;
-  return html`<span class="pill warn">🔊 Ruido fuerte</span>`;
+function kindBadge(kind, label) {
+  if (kind === "scream")    return html`<span class="pill bad">🗣 Grito — ${label}</span>`;
+  if (kind === "explosion") return html`<span class="pill bad">💥 Explosión — ${label}</span>`;
+  return html`<span class="pill warn">🔊 Ruido fuerte — ${label}</span>`;
 }
 
 function confidenceBar(v) {
@@ -104,8 +104,7 @@ export async function mount(el) {
         <div class="emerg-icon">${raw(kindIcon(ev.kind))}</div>
         <div class="emerg-body">
           <div class="emerg-top">
-            ${kindBadge(ev.kind)}
-            <span class="emerg-label">${ev.label}</span>
+            ${kindBadge(ev.kind, ev.label)}
             ${ack ? html`<span class="pill muted small">Revisado</span>` : html`<span class="pill warn small">Sin revisar</span>`}
           </div>
           <div class="emerg-meta">
@@ -175,7 +174,7 @@ export async function mount(el) {
         // Add to items array so clip update can find it
         items.unshift({ ...ev, acknowledged: false, clip: null });
       }
-      toast(`🚨 ${ev.label} detectado`, "bad");
+      toast(`🚨 ${ev.kind === "scream" ? "🗣 Grito" : ev.kind === "explosion" ? "💥 Explosión" : "🔊 Ruido"}: ${ev.label}`, "bad");
     }
 
     if (msg.type === "audio_clip") {
@@ -191,6 +190,24 @@ export async function mount(el) {
       // Update items array too
       const item = items.find(i => i.id === emergency_id);
       if (item) item.clip = clip;
+    }
+
+    if (msg.type === "audio_upgrade") {
+      // YAMNet clasificó un evento 'loud' previo — actualiza la fila en vivo
+      const { event_id, kind, label, confidence } = msg;
+      const row = el.querySelector(`[data-id="${event_id}"]`);
+      if (row) {
+        const emoji = kind === "scream" ? "🗣" : "💥";
+        const tipo  = kind === "scream" ? "Grito" : "Explosión";
+        const badge = row.querySelector(".pill");
+        if (badge) { badge.className = "pill bad"; badge.textContent = `${emoji} ${tipo} — ${label}`; }
+        const iconEl = row.querySelector(".emerg-icon");
+        if (iconEl) iconEl.textContent = emoji;
+        row.classList.add("new");
+        setTimeout(() => row.classList.remove("new"), 600);
+      }
+      const item = items.find(i => i.id === event_id);
+      if (item) { item.kind = kind; item.label = label; item.confidence = confidence; }
     }
   });
 
