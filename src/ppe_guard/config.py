@@ -72,6 +72,40 @@ class AlertSettings(BaseModel):
     public_url: str | None = Field(
         None, description="Dashboard address included in alert messages, e.g. https://ppe.example.com"
     )
+    telegram_bot_token: str | None = Field(
+        None, description="Telegram bot token from @BotFather (the 'HTTP API' token), e.g. 123456:ABC-DEF..."
+    )
+    telegram_chat_id: str | None = Field(
+        None, description="Telegram chat that receives alerts: a numeric id (groups start with -) or @channelname."
+    )
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return bool(self.telegram_bot_token and self.telegram_chat_id)
+
+    @property
+    def any_channel(self) -> bool:
+        return bool(self.webhook_url or self.telegram_enabled)
+
+    @field_validator("telegram_bot_token")
+    @classmethod
+    def _bot_token(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if not v:
+            return None
+        if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{30,}", v):
+            raise ValueError("does not look like a bot token (expected 123456789:ABC...)")
+        return v
+
+    @field_validator("telegram_chat_id")
+    @classmethod
+    def _chat_id(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if not v:
+            return None
+        if not re.fullmatch(r"-?\d+|@[A-Za-z0-9_]{5,}", v):
+            raise ValueError("must be a numeric chat id (e.g. -1001234567890) or @channelname")
+        return v
 
     @field_validator("webhook_url", "public_url")
     @classmethod

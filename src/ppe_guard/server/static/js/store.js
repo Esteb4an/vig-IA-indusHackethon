@@ -13,7 +13,7 @@ export async function loadSettings() {
   state.settings = await api("/api/settings");
   $("#site-name").textContent = state.settings.general.site_name;
   $("#sb-site").textContent = state.settings.general.site_name;
-  document.title = `PPE Guard · ${state.settings.general.site_name}`;
+  document.title = `Vig.IA Industrial · ${state.settings.general.site_name}`;
   return state.settings;
 }
 

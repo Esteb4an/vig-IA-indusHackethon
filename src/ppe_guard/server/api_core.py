@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from ppe_guard import __version__
+from ppe_guard import alerts as alerts_mod
 from ppe_guard.auth import COOKIE
 from ppe_guard.config import Settings
 from ppe_guard.server.context import Context, ctx
@@ -60,12 +61,28 @@ def reset_settings(c: Ctx):
 @router.post("/api/alerts/test")
 def test_alert(c: Ctx):
     try:
-        status = c.alerts.send_test()
+        sent = c.alerts.send_test()
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:
-        raise HTTPException(502, f"webhook failed: {e}") from e
-    return {"status": status}
+        raise HTTPException(502, f"alert failed: {e}") from e
+    return {"status": next(iter(sent.values()), 200), "sent": sorted(sent)}
+
+
+class TelegramLookup(BaseModel):
+    token: str | None = None
+
+
+@router.post("/api/alerts/telegram/discover")
+def telegram_discover(body: TelegramLookup, c: Ctx):
+    """Check a bot token and list the chats that recently messaged the bot, to pick a chat id."""
+    token = (body.token or "").strip() or c.store.get().alerts.telegram_bot_token
+    if not token:
+        raise HTTPException(400, "enter the bot token first")
+    try:
+        return alerts_mod.telegram_discover(token)
+    except alerts_mod.TelegramError as e:
+        raise HTTPException(502, str(e)) from e
 
 
 @router.get("/api/models")

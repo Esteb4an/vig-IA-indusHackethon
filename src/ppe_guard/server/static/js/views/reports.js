@@ -36,7 +36,7 @@ function reportDoc(r, f, cams) {
           <div class="text-2">${period} · ${cam}</div>
         </div>
         <div style="text-align:right" class="small text-2">
-          <div class="row" style="justify-content:flex-end;gap:6px"><img src="/static/favicon.svg" width="20" height="20" alt="">PPE Guard</div>
+          <div class="row" style="justify-content:flex-end;gap:6px"><img src="/static/img/mark-64.png" width="22" height="22" alt="" style="border-radius:5px">Vig.IA Industrial</div>
           Generated ${fmtTime(r.generated_at, { full: true })}<br>Required PPE: ${req}
         </div>
       </header>
@@ -77,7 +77,7 @@ export async function mount(main) {
   const f = { period: "day", date: isoDate(new Date()), camera_id: "" };
   render(main, html`
     <div class="page-head no-print">
-      <div><div class="eyebrow">Sheet B-02 · Insight</div><h1>Reports</h1><p>A summary for a day or a week, ready to print or save as PDF.</p></div>
+      <div><div class="eyebrow">Insight</div><h1>Reports</h1><p>A summary for a day or a week, ready to print or save as PDF.</p></div>
       <div class="actions">
         <div class="seg" id="period"><button data-p="day">Day</button><button data-p="week">Week</button></div>
         <input type="date" id="date" style="width:auto" value="${f.date}" max="${f.date}">

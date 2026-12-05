@@ -256,7 +256,7 @@ def test_settings_cameras_and_site_name(page, server):
     for tab in ("recording", "alerts", "security", "system"):
         page.goto(page.base + f"/#/settings/{tab}")
         expect(page.locator(".tabs .active")).to_be_visible()
-    expect(page.locator("dl.meta").first).to_contain_text("PPE Guard")
+    expect(page.locator("dl.meta").first).to_contain_text("Vig.IA Industrial")
 
 
 def test_mobile_menu(browser, server):

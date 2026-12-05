@@ -31,7 +31,7 @@ def _violation(storage, vid="abc123", camera="webcam", missing=("helmet",), ago=
 def test_health_and_index(client):
     assert client.get("/api/health").json()["status"] == "ok"
     r = client.get("/")
-    assert r.status_code == 200 and "PPE Guard" in r.text
+    assert r.status_code == 200 and "Vig.IA Industrial" in r.text
     assert client.get("/static/js/main.js").status_code == 200
 
 
@@ -147,3 +147,48 @@ def test_alert_payload_formats():
 
 def test_test_alert_requires_webhook(client):
     assert client.post("/api/alerts/test").status_code == 400
+
+
+def test_telegram_settings_and_message(monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+
+    from ppe_guard import alerts
+
+    with pytest.raises(ValidationError):
+        AlertSettings(telegram_bot_token="not-a-token")
+    with pytest.raises(ValidationError):
+        AlertSettings(telegram_chat_id="my chat")
+    s = AlertSettings(telegram_bot_token="123456789:" + "A" * 35, telegram_chat_id="-1001234567890")
+    assert s.telegram_enabled and s.any_channel and not AlertSettings().any_channel
+
+    sent = []
+    monkeypatch.setattr(alerts, "telegram_call", lambda token, method, payload=None, timeout=10.0: sent.append((method, payload)) or {})
+    d = alerts.AlertDispatcher(lambda: s, lambda: "Plant 1")
+    assert d.send_test() == {"telegram": 200}
+    method, payload = sent[0]
+    assert method == "sendMessage" and payload["chat_id"] == "-1001234567890"
+    assert "Plant 1 / Test camera" in payload["text"] and "helmet" in payload["text"]
+    ev = {"id": "e1", "kind": "audio", "camera_name": "Mic: Hall", "missing": ["Scream"], "started_at": 1_700_000_000}
+    assert alerts.message_text(s, ev).startswith("Audio emergency on Mic: Hall: Scream")
+    d.close()
+
+
+def test_telegram_discover_lists_chats(monkeypatch):
+    from ppe_guard import alerts
+
+    def fake(token, method, payload=None, timeout=10.0):
+        if method == "getMe":
+            return {"username": "vigia_bot", "first_name": "Vig.IA"}
+        return [{"message": {"chat": {"id": 42, "type": "private", "first_name": "Ana"}}},
+                {"message": {"chat": {"id": -100, "type": "group", "title": "Turno noche"}}},
+                {"message": {"chat": {"id": 42, "type": "private", "first_name": "Ana"}}}]
+    monkeypatch.setattr(alerts, "telegram_call", fake)
+    r = alerts.telegram_discover("t")
+    assert r["bot"]["username"] == "vigia_bot"
+    assert r["chats"] == [{"id": "42", "name": "Ana", "type": "private"},
+                          {"id": "-100", "name": "Turno noche", "type": "group"}]
+
+
+def test_telegram_discover_endpoint_needs_token(client):
+    assert client.post("/api/alerts/telegram/discover", json={}).status_code == 400

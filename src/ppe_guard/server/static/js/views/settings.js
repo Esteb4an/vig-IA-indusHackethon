@@ -61,14 +61,37 @@ const PAGES = {
       ${num("recording.max_width", "Clip width (px)", 'min="320" max="1920" step="16"')}
     </div>
     <p class="muted small" id="codec"></p>`),
-  alerts: () => formPage("Alerts", "Post a message to a webhook when a violation opens (Slack, Discord or any endpoint that accepts JSON).", html`
-    <div class="field-grid">
-      <label class="field" style="grid-column:1/-1">Webhook URL<input name="alerts.webhook_url" data-nullable type="url" placeholder="https://hooks.slack.com/services/…"></label>
-      <label class="field">Format<select name="alerts.format"><option value="generic">Generic JSON</option><option value="slack">Slack</option><option value="discord">Discord</option></select></label>
-      ${num("alerts.cooldown", "Cooldown per camera (s)", 'min="0" max="86400" step="1"', "Minimum time between two alerts from one camera.")}
-      <label class="field">Dashboard address<input name="alerts.public_url" data-nullable type="url" placeholder="https://ppe.example.com"><span class="hint">Adds a link to the violation in each alert.</span></label>
-    </div>
-    <div class="row"><button type="button" class="btn" id="test-alert">Send a test alert</button><span class="muted small">Save first if you changed the URL.</span></div>`),
+  alerts: () => formPage("Alerts", "Notify people when a PPE violation or an audio emergency opens: Telegram, Slack, Discord or any webhook.", html`
+    <section class="subsection">
+      <header class="subsection-head"><h3>${icon("bell")}Telegram</h3><span class="pill" id="tg-state">Not configured</span></header>
+      <ol class="steps">
+        <li><b>Create the bot.</b> In Telegram, open <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, send <code>/newbot</code> and choose a name. BotFather answers with <i>"Use this token to access the HTTP API"</i>: that is the token.</li>
+        <li><b>Paste the token</b> below.
+          <label class="field" style="margin-top:10px">Bot token (HTTP API)<input name="alerts.telegram_bot_token" data-nullable autocomplete="off" spellcheck="false" placeholder="123456789:AAH…" class="mono"></label></li>
+        <li><b>Connect the chat.</b> Send any message to the bot (or add it to your group and write something there), then press <i>Find chat</i> and pick it.
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <label class="field" style="flex:1 1 220px">Chat ID<input name="alerts.telegram_chat_id" data-nullable autocomplete="off" placeholder="-1001234567890" class="mono"></label>
+            <button type="button" class="btn" id="tg-find">${icon("refresh")}Find chat</button>
+          </div>
+          <div id="tg-chats"></div></li>
+        <li><b>Test it.</b> <i>Send test alert</i> saves this page and sends a sample message to every channel set up here.</li>
+      </ol>
+    </section>
+    <section class="subsection">
+      <header class="subsection-head"><h3>${icon("external")}Webhook</h3><span class="muted small">Optional</span></header>
+      <div class="field-grid">
+        <label class="field" style="grid-column:1/-1">Webhook URL<input name="alerts.webhook_url" data-nullable type="url" placeholder="https://hooks.slack.com/services/…"></label>
+        <label class="field">Format<select name="alerts.format"><option value="generic">Generic JSON</option><option value="slack">Slack</option><option value="discord">Discord</option></select></label>
+      </div>
+    </section>
+    <section class="subsection">
+      <header class="subsection-head"><h3>${icon("settings")}Delivery</h3></header>
+      <div class="field-grid">
+        ${num("alerts.cooldown", "Cooldown per source (s)", 'min="0" max="86400" step="1"', "Minimum time between two alerts from the same camera or microphone.")}
+        <label class="field">Dashboard address<input name="alerts.public_url" data-nullable type="url" placeholder="https://vigia.example.com"><span class="hint">Adds a link to the event in each alert.</span></label>
+      </div>
+    </section>
+    <div class="row"><button type="button" class="btn primary" id="test-alert">${icon("bell")}Send test alert</button><span class="muted small" id="test-out"></span></div>`),
 };
 
 function cameraDialog(cam, onSaved) {
@@ -198,7 +221,7 @@ async function systemPage(el) {
   const st = s.storage;
   render(el, html`<div class="grid-2">
     <section class="card"><div class="card-head"><h2>${icon("cpu")}Software</h2></div><div class="card-pad"><dl class="meta">
-      <dt>PPE Guard</dt><dd>${s.version}</dd><dt>Python</dt><dd>${s.python} (${s.platform})</dd>
+      <dt>Vig.IA Industrial</dt><dd>${s.version}</dd><dt>Python</dt><dd>${s.python} (${s.platform})</dd>
       <dt>PyTorch</dt><dd>${s.torch || "–"}</dd><dt>Ultralytics</dt><dd>${s.ultralytics || "–"}</dd>
       <dt>Compute</dt><dd>${s.device}</dd>
       <dt>Video codec</dt><dd>${s.video_codec.fourcc} (${s.video_codec.mime})${s.video_codec.playable ? "" : " · not playable in browsers"}</dd>
@@ -219,7 +242,7 @@ async function systemPage(el) {
 export async function mount(main, [tab = "general"]) {
   if (!TABS.some(([k]) => k === tab)) tab = "general";
   render(main, html`
-    <div class="page-head"><div><div class="eyebrow">Sheet S-01 · System</div><h1>Settings</h1><p>Saved to <code>settings.json</code> in the data folder.</p></div></div>
+    <div class="page-head"><div><div class="eyebrow">System</div><h1>Settings</h1><p>Saved to <code>settings.json</code> in the data folder.</p></div></div>
     <nav class="tabs">${TABS.map(([k, label]) => html`<a href="#/settings/${k}" class="${k === tab ? "active" : ""}">${label}</a>`)}</nav>
     <div id="page"></div>`);
   const el = $("#page", main);
@@ -249,9 +272,7 @@ export async function mount(main, [tab = "general"]) {
     } catch (err) { errorToast(err); }
   });
   $("#reset", el).addEventListener("click", fill);
-  $("#test-alert", el)?.addEventListener("click", async () => {
-    try { const r = await api("/api/alerts/test", { method: "POST" }); toast(`Test alert sent (HTTP ${r.status})`); } catch (err) { errorToast(err); }
-  });
+  if (tab === "alerts") wireAlerts(el, form);
   if (tab === "detection") {
     const restore = html`<button type="button" class="btn ghost" id="defaults">Restore defaults</button>`;
     $("#reset", el).insertAdjacentHTML("afterend", restore.__raw);
@@ -263,3 +284,56 @@ export async function mount(main, [tab = "general"]) {
   return () => {};
 }
 
+
+const CHANNEL_LABEL = { telegram: "Telegram", webhook: "webhook" };
+
+function wireAlerts(el, form) {
+  const token = form.elements["alerts.telegram_bot_token"];
+  const chat = form.elements["alerts.telegram_chat_id"];
+  const state$ = $("#tg-state", el);
+  const paint = () => {
+    const ok = token.value.trim() && chat.value.trim();
+    state$.className = `pill ${ok ? "good" : token.value.trim() ? "warn" : ""}`;
+    state$.textContent = ok ? "Ready" : token.value.trim() ? "Chat missing" : "Not configured";
+  };
+  paint();
+  form.addEventListener("input", paint);
+  $("#reset", el).addEventListener("click", () => setTimeout(paint, 50));
+
+  $("#tg-find", el).addEventListener("click", async (e) => {
+    const out = $("#tg-chats", el);
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const r = await api("/api/alerts/telegram/discover", { method: "POST", body: { token: token.value.trim() || null } });
+      if (!r.chats.length) {
+        render(out, html`<div class="notice info">${icon("info")}<span>Bot <b>@${r.bot.username}</b> is valid, but nobody has written to it yet. Open <a href="https://t.me/${r.bot.username}" target="_blank" rel="noopener">t.me/${r.bot.username}</a>, press <b>Start</b> or send a message, then try again.</span></div>`);
+      } else {
+        render(out, html`<div class="chat-pick"><span class="muted small">Bot <b>@${r.bot.username}</b> · pick the chat that should receive alerts:</span>
+          ${r.chats.map((c) => html`<button type="button" class="chat-opt" data-id="${c.id}"><b>${c.name}</b><span class="mono">${c.id}</span><span class="muted">${c.type}</span></button>`)}</div>`);
+        out.querySelectorAll(".chat-opt").forEach((b) => b.addEventListener("click", () => {
+          chat.value = b.dataset.id; paint();
+          out.querySelectorAll(".chat-opt").forEach((x) => x.classList.toggle("selected", x === b));
+        }));
+        if (r.chats.length === 1 && !chat.value) { chat.value = r.chats[0].id; paint(); out.querySelector(".chat-opt").classList.add("selected"); }
+      }
+    } catch (err) { errorToast(err); render(out, ""); }
+    finally { btn.disabled = false; }
+  });
+
+  $("#test-alert", el).addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    if (!form.reportValidity()) return;
+    btn.disabled = true;
+    try {
+      const current = await api("/api/settings");
+      await api("/api/settings", { method: "PUT", body: deepMerge(current, readForm(form)) });
+      await loadSettings();
+      const r = await api("/api/alerts/test", { method: "POST" });
+      const sent = (r.sent || []).map((k) => CHANNEL_LABEL[k] || k).join(" and ");
+      toast(`Test alert sent to ${sent}`);
+      $("#test-out", el).textContent = `Saved · last test delivered to ${sent}.`;
+    } catch (err) { errorToast(err); }
+    finally { btn.disabled = false; }
+  });
+}
