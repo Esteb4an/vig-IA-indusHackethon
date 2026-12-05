@@ -22,11 +22,11 @@ export async function mount(main, [id]) {
     <a class="crumb" href="#/cameras/${cam.id}">${icon("back", "ic-sm")}${cam.name}</a>
     <div class="page-head">
       <div><div class="eyebrow">Detail · Zone plan</div><h1>Zones · ${cam.name}</h1>
-        <p>PPE is only checked inside <b>PPE zones</b> (or everywhere if there are none). Anyone who stays in a <b>no-entry zone</b> raises a violation. A worker's position is where their feet are.</p></div>
+        <p>El EPP solo se verifica dentro de las <b>zonas EPP</b> (o en toda la imagen si no hay ninguna). Cualquiera que permanezca en una <b>zona restringida</b> genera una violación. La posición de un trabajador es donde están sus pies.</p></div>
       <div class="actions">
-        <button class="btn" id="add-ppe">${icon("plus", "ic-sm")}PPE zone</button>
-        <button class="btn" id="add-restricted">${icon("plus", "ic-sm")}No-entry zone</button>
-        <button class="btn primary" id="save" disabled>${icon("check", "ic-sm")}Save zones</button>
+        <button class="btn" id="add-ppe">${icon("plus", "ic-sm")}Zona EPP</button>
+        <button class="btn" id="add-restricted">${icon("plus", "ic-sm")}Zona restringida</button>
+        <button class="btn primary" id="save" disabled>${icon("check", "ic-sm")}Guardar zonas</button>
       </div>
     </div>
     <div class="zone-editor">
@@ -62,8 +62,8 @@ export async function mount(main, [id]) {
   const setDirty = (v = true) => { dirty = v; $("#save", main).disabled = !dirty; };
   const setHint = () => {
     $("#hint", main).textContent = drawing
-      ? `Click to add points (${drawing.points.length} so far). Click the first point or press Enter to finish, Backspace to undo, Esc to cancel.`
-      : "Select a zone to drag its corners. Double-click an edge to add a corner, right-click a corner to remove it.";
+      ? `Clic para agregar puntos (${drawing.points.length} hasta ahora). Clic en el primer punto o Enter para terminar, Backspace para deshacer, Esc para cancelar.`
+      : "Selecciona una zona para arrastrar sus esquinas. Doble clic en un borde para agregar una esquina, clic derecho en una esquina para eliminarla.";
   };
 
   function toPoint(e) {
@@ -98,7 +98,7 @@ export async function mount(main, [id]) {
     render($("#list", main), zones.length ? html`${zones.map((z, i) => html`
       <div class="zone-item ${i === selected ? "selected" : ""}" data-i="${i}">
         <span class="swatch ${z.kind}"></span>
-        <span style="flex:1"><b>${z.name}</b><br><span class="muted small">${z.kind === "restricted" ? "No entry" : z.required_ppe ? Object.entries(z.required_ppe).filter(([, v]) => v).map(([k]) => ITEM_LABEL[k]).join(", ") || "Nothing required" : "Global PPE rule"}${z.enabled ? "" : " · disabled"}</span></span>
+        <span style="flex:1"><b>${z.name}</b><br><span class="muted small">${z.kind === "restricted" ? "Sin acceso" : z.required_ppe ? Object.entries(z.required_ppe).filter(([, v]) => v).map(([k]) => ITEM_LABEL[k]).join(", ") || "Nada requerido" : "Regla EPP global"}${z.enabled ? "" : " · desactivada"}</span></span>
       </div>`)}` : html`<p class="muted small">No zones: PPE is checked on the whole image.</p>`);
   }
 
@@ -111,16 +111,16 @@ export async function mount(main, [id]) {
       <div class="stack">
         <label class="field">Name<input id="z-name" value="${z.name}" maxlength="60"></label>
         <label class="field">Type<select id="z-kind">
-          <option value="ppe" ${z.kind === "ppe" ? raw("selected") : ""}>PPE zone (check equipment inside)</option>
-          <option value="restricted" ${z.kind === "restricted" ? raw("selected") : ""}>No-entry zone (nobody allowed)</option>
+          <option value="ppe" ${z.kind === "ppe" ? raw("selected") : ""}>Zona EPP (verificar equipo dentro)</option>
+          <option value="restricted" ${z.kind === "restricted" ? raw("selected") : ""}>Zona restringida (nadie permitido)</option>
         </select></label>
         ${z.kind === "ppe" ? html`
-          <label class="check"><input type="checkbox" id="z-custom" ${custom ? raw("checked") : ""}><span>Custom PPE for this zone<span class="hint">Otherwise the global rule from Settings applies.</span></span></label>
+          <label class="check"><input type="checkbox" id="z-custom" ${custom ? raw("checked") : ""}><span>EPP personalizado para esta zona<span class="hint">Si no, se aplica la regla global de Configuración.</span></span></label>
           <div class="row" id="z-items" ${custom ? "" : raw("hidden")}>${["helmet", "vest", "mask"].map((k) => html`
             <label class="check"><input type="checkbox" data-item="${k}" ${z.required_ppe?.[k] ? raw("checked") : ""}>${ITEM_LABEL[k]}</label>`)}</div>` : ""}
-        <label class="check"><input type="checkbox" id="z-enabled" ${z.enabled ? raw("checked") : ""}>Enabled</label>
-        <div class="row"><span class="muted small">${z.points.length} corners · id <code>${z.id}</code></span><span class="spacer"></span>
-          <button class="btn sm danger" id="z-delete">${icon("trash", "ic-sm")}Delete</button></div>
+        <label class="check"><input type="checkbox" id="z-enabled" ${z.enabled ? raw("checked") : ""}>Activada</label>
+        <div class="row"><span class="muted small">${z.points.length} esquinas · id <code>${z.id}</code></span><span class="spacer"></span>
+          <button class="btn sm danger" id="z-delete">${icon("trash", "ic-sm")}Eliminar</button></div>
       </div>`);
     const ed = $("#editor", main);
     $("#z-name", ed).addEventListener("input", (e) => { z.name = e.target.value.trim() || "Zone"; setDirty(); drawSvg(); drawList(); });
@@ -223,7 +223,7 @@ export async function mount(main, [id]) {
     if (!handle || drawing || selected < 0) return;
     e.preventDefault();
     const pts = zones[selected].points;
-    if (pts.length <= 3) { toast("A zone needs at least 3 corners"); return; }
+    if (pts.length <= 3) { toast("Una zona necesita al menos 3 esquinas"); return; }
     pts.splice(Number(handle.dataset.j), 1);
     setDirty(); refresh();
   });
@@ -241,7 +241,7 @@ export async function mount(main, [id]) {
       const saved = await api(`/api/cameras/${cam.id}/zones`, { method: "PUT", body: zones });
       zones = structuredClone(saved.zones);
       setDirty(false);
-      toast("Zones saved. Running cameras use them within a second.");
+      toast("Zonas guardadas. Las cámaras activas las aplican en un segundo.");
       refresh();
     } catch (err) { errorToast(err); }
   });
@@ -253,6 +253,6 @@ export async function mount(main, [id]) {
   return () => {
     document.removeEventListener("keydown", onKey);
     window.removeEventListener("beforeunload", beforeUnload);
-    if (dirty) toast("Unsaved zone changes were discarded");
+    if (dirty) toast("Los cambios de zonas no guardados fueron descartados");
   };
 }

@@ -4,10 +4,10 @@ import { state } from "../store.js";
 import { stackedBars } from "../charts.js";
 
 const SERIES = [
-  { key: "helmet", label: "Hard hat", color: "var(--s1)" },
-  { key: "vest", label: "Vest", color: "var(--s2)" },
-  { key: "mask", label: "Mask", color: "var(--s3)" },
-  { key: "zone", label: "No-entry zone", color: "var(--s4)" },
+  { key: "helmet", label: "Casco", color: "var(--s1)" },
+  { key: "vest", label: "Chaleco", color: "var(--s2)" },
+  { key: "mask", label: "Mascarilla", color: "var(--s3)" },
+  { key: "zone", label: "Zona restringida", color: "var(--s4)" },
 ];
 
 function mondayOf(d) {
@@ -42,18 +42,18 @@ function reportDoc(r, f, cams) {
       </header>
 
       <div class="kpis">
-        ${kpi({ label: "Violations", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} PPE · ${fmtNum(t.zone)} no-entry` })}
-        ${kpi({ label: "Compliance rate", value: fmtPct(t.compliance_rate), icon: "shield", sub: `${fmtNum(t.worker_hours)} worker-hours monitored` })}
-        ${kpi({ label: "Median duration", value: fmtDuration(t.median_duration), icon: "timer", sub: `average ${fmtDuration(t.avg_duration)}` })}
-        ${kpi({ label: "Reviewed", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "of violations" })}
+        ${kpi({ label: "Violaciones", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} EPP · ${fmtNum(t.zone)} zona restringida` })}
+        ${kpi({ label: "Tasa de cumplimiento", value: fmtPct(t.compliance_rate), icon: "shield", sub: `${fmtNum(t.worker_hours)} horas-trabajador monitorizadas` })}
+        ${kpi({ label: "Duración mediana", value: fmtDuration(t.median_duration), icon: "timer", sub: `promedio ${fmtDuration(t.avg_duration)}` })}
+        ${kpi({ label: "Revisadas", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "de las violaciones" })}
       </div>
 
       ${r.days > 1 ? html`<h2>Violations per day</h2><div class="legend">${SERIES.map((s) => html`<span><i style="background:${s.color}"></i>${s.label}</span>`)}</div><div id="r-daily"></div>` : ""}
 
       <h2>By camera</h2>
-      ${r.by_camera.length ? html`<table><thead><tr><th>Camera</th><th class="num">Violations</th><th class="num">Worker-hours</th><th class="num">Compliance</th></tr></thead>
+      ${r.by_camera.length ? html`<table><thead><tr><th>Cámara</th><th class="num">Violaciones</th><th class="num">Horas-trabajador</th><th class="num">Cumplimiento</th></tr></thead>
         <tbody>${r.by_camera.map((c) => html`<tr><td>${c.camera_name}</td><td class="num">${c.violations}</td><td class="num">${c.worker_hours}</td><td class="num">${fmtPct(c.compliance_rate)}</td></tr>`)}</tbody></table>`
-        : html`<p class="muted">No camera activity in this period.</p>`}
+        : html`<p class="muted">Sin actividad de cámaras en este período.</p>`}
 
       <h2>What was missing</h2>
       <table><thead><tr>${SERIES.map((s) => html`<th class="num">${s.label}</th>`)}</tr></thead>
@@ -63,9 +63,9 @@ function reportDoc(r, f, cams) {
         <figure><img src="/snapshots/${v.thumbnail}" alt=""><figcaption>${fmtTime(v.started_at, { full: true })} · ${v.camera_name}<br>${violationTitle(v)}</figcaption></figure>`)}</div>` : ""}
 
       <h2>All violations (${items.length}${r.violations.total > items.length ? ` of ${r.violations.total}` : ""})</h2>
-      ${items.length ? html`<table><thead><tr><th>Time</th><th>Camera</th><th>Worker</th><th>What</th><th class="num">Duration</th><th>Reviewed</th><th>Note</th></tr></thead>
-        <tbody>${items.map((v) => html`<tr><td>${fmtTime(v.started_at, { full: true })}</td><td>${v.camera_name}</td><td>${workerName(v.worker_key)}</td><td>${violationTitle(v)}</td><td class="num">${fmtDuration(v.duration)}</td><td>${v.acknowledged ? "Yes" : "No"}</td><td class="note">${v.note || ""}</td></tr>`)}</tbody></table>`
-        : html`<p class="muted">No violations in this period.</p>`}
+      ${items.length ? html`<table><thead><tr><th>Hora</th><th>Cámara</th><th>Trabajador</th><th>Qué</th><th class="num">Duración</th><th>Revisado</th><th>Nota</th></tr></thead>
+        <tbody>${items.map((v) => html`<tr><td>${fmtTime(v.started_at, { full: true })}</td><td>${v.camera_name}</td><td>${workerName(v.worker_key)}</td><td>${violationTitle(v)}</td><td class="num">${fmtDuration(v.duration)}</td><td>${v.acknowledged ? "Sí" : "No"}</td><td class="note">${v.note || ""}</td></tr>`)}</tbody></table>`
+        : html`<p class="muted">Sin violaciones en este período.</p>`}
 
       <div class="sig"><div>Reviewed by</div><div>Date and signature</div></div>
       <footer>Detections are made by a computer vision model and can be wrong. Snapshots and clips are the evidence; check them before acting.</footer>
@@ -77,12 +77,12 @@ export async function mount(main) {
   const f = { period: "day", date: isoDate(new Date()), camera_id: "" };
   render(main, html`
     <div class="page-head no-print">
-      <div><div class="eyebrow">Insight</div><h1>Reports</h1><p>A summary for a day or a week, ready to print or save as PDF.</p></div>
+      <div><div class="eyebrow">Análisis</div><h1>Reportes</h1><p>Resumen de un día o una semana, listo para imprimir o guardar como PDF.</p></div>
       <div class="actions">
-        <div class="seg" id="period"><button data-p="day">Day</button><button data-p="week">Week</button></div>
+        <div class="seg" id="period"><button data-p="day">Día</button><button data-p="week">Semana</button></div>
         <input type="date" id="date" style="width:auto" value="${f.date}" max="${f.date}">
-        <select id="cam" style="width:auto"><option value="">All cameras</option>${cams.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
-        <button class="btn primary" id="print">${icon("print", "ic-sm")}Print / PDF</button>
+        <select id="cam" style="width:auto"><option value="">Todas las cámaras</option>${cams.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
+        <button class="btn primary" id="print">${icon("print", "ic-sm")}Imprimir / PDF</button>
       </div>
     </div>
     <div id="out"><div class="skeleton" style="height:400px"></div></div>`);

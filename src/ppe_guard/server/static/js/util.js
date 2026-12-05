@@ -59,9 +59,9 @@ export function kpi({ label, value, sub = "", icon: ic = "", tone = "", alert = 
     ${sub ? html`<div class="sub">${sub}</div>` : ""}</div>`;
 }
 
-export const ITEM_LABEL = { helmet: "Hard hat", vest: "Vest", mask: "Mask" };
+export const ITEM_LABEL = { helmet: "Casco", vest: "Chaleco", mask: "Mascarilla" };
 export const STATE_LABEL = {
-  compliant: "Compliant", pending: "Checking", violation: "Violation", unknown: "Not visible", unmonitored: "No PPE required here",
+  compliant: "Cumple", pending: "Verificando", violation: "Violación", unknown: "No visible", unmonitored: "Sin EPP requerido aquí",
 };
 
 export function fmtTime(ts, opts = {}) {
@@ -98,14 +98,14 @@ export function isoDate(d) {
 }
 
 export function missingBadges(v) {
-  if (v.kind === "zone") return html`<span class="pill warn">No-entry zone${v.zone_name ? ": " + v.zone_name : ""}</span>`;
+  if (v.kind === "zone") return html`<span class="pill warn">Zona restringida${v.zone_name ? ": " + v.zone_name : ""}</span>`;
   return html`${(v.missing || []).map((m) => html`<span class="pill bad">${ITEM_LABEL[m] || m}</span> `)}`;
 }
 export function violationTitle(v) {
-  if (v.kind === "zone") return `Entered ${v.zone_name || "restricted zone"}`;
-  return "Missing " + (v.missing || []).map((m) => (ITEM_LABEL[m] || m).toLowerCase()).join(" and ");
+  if (v.kind === "zone") return `Ingresó a ${v.zone_name || "zona restringida"}`;
+  return "Falta " + (v.missing || []).map((m) => (ITEM_LABEL[m] || m).toLowerCase()).join(" y ");
 }
-export const workerName = (key) => (key?.startsWith("u") ? "Unmatched head" : `Worker #${key?.slice(1)}`);
+export const workerName = (key) => (key?.startsWith("u") ? "Trabajador sin asignar" : `Trabajador #${key?.slice(1)}`);
 
 export function toast(msg, kind = "") {
   const el = document.createElement("div");
@@ -128,14 +128,14 @@ export function openDialog(tpl, { narrow = false, onClose } = {}) {
 }
 export const closeDialog = () => dialog().open && dialog().close();
 
-export function confirmDialog(title, body, okLabel = "Confirm", danger = true) {
+export function confirmDialog(title, body, okLabel = "Confirmar", danger = true) {
   return new Promise((resolve) => {
     let ok = false;
     const d = openDialog(html`
       <div class="dialog-head"><h2>${title}</h2></div>
       <div class="dialog-body"><p class="text-2">${body}</p></div>
       <div class="dialog-foot">
-        <button class="btn" data-close>Cancel</button>
+        <button class="btn" data-close>Cancelar</button>
         <button class="btn ${danger ? "danger" : "primary"}" id="confirm-ok">${okLabel}</button>
       </div>`, { narrow: true, onClose: () => resolve(ok) });
     $("#confirm-ok", d).addEventListener("click", () => { ok = true; d.close(); });

@@ -5,15 +5,15 @@ import { statusPill } from "./live.js";
 
 function workersTable(workers) {
   const rows = workers.filter((w) => !w.synthetic || w.state === "violation");
-  if (!rows.length) return html`<div class="empty small">No workers in view.</div>`;
-  const mark = { worn: html`<span class="pill good">worn</span>`, missing: html`<span class="pill bad">missing</span>`, unknown: html`<span class="muted">not visible</span>` };
+  if (!rows.length) return html`<div class="empty small">Sin trabajadores en vista.</div>`;
+  const mark = { worn: html`<span class="pill good">puesto</span>`, missing: html`<span class="pill bad">falta</span>`, unknown: html`<span class="muted">no visible</span>` };
   const cls = { violation: "bad", compliant: "good", pending: "warn", unknown: "", unmonitored: "" };
   return html`<div class="table-wrap"><table class="table workers-table">
-    <thead><tr><th>Worker</th><th>Status</th><th>Required here</th><th>Zone</th></tr></thead>
+    <thead><tr><th>Trabajador</th><th>Estado</th><th>Requerido aquí</th><th>Zona</th></tr></thead>
     <tbody>${rows.map((w) => html`<tr>
       <td>${workerName(w.key)}</td>
       <td><span class="pill ${cls[w.state]}">${STATE_LABEL[w.state]}</span></td>
-      <td>${w.required.length ? w.required.map((i) => html`<div class="row" style="gap:7px;margin:2px 0"><svg class="sign" style="width:18px;height:18px"><use href="#i-sign-${i}"/></svg>${ITEM_LABEL[i]} ${mark[w.items[i]]}</div>`) : html`<span class="muted">nothing</span>`}</td>
+      <td>${w.required.length ? w.required.map((i) => html`<div class="row" style="gap:7px;margin:2px 0"><svg class="sign" style="width:18px;height:18px"><use href="#i-sign-${i}"/></svg>${ITEM_LABEL[i]} ${mark[w.items[i]]}</div>`) : html`<span class="muted">ninguno</span>`}</td>
       <td>${w.intrusion ? html`<span class="pill bad">${w.intrusion}</span>` : w.zones.length ? w.zones.join(", ") : html`<span class="muted">–</span>`}</td>
     </tr>`)}</tbody></table></div>`;
 }
@@ -23,19 +23,19 @@ export async function mount(main, [id]) {
   const draw = () => {
     const running = ["running", "starting", "reconnecting"].includes(cam.status);
     render(main, html`
-      <a class="crumb" href="#/live">${icon("back", "ic-sm")}Live</a>
+      <a class="crumb" href="#/live">${icon("back", "ic-sm")}En vivo</a>
       <div class="page-head">
         <div>
-          <div class="eyebrow">Detail · Camera</div>
+          <div class="eyebrow">Detalle · Cámara</div>
           <h1 class="row">${cam.name} <span data-status>${statusPill(cam.status)}</span></h1>
           <p class="mono">${cam.source.match(/^\d+$/) ? `Webcam ${cam.source}` : cam.source.split(/[\\/]/).pop()}${cam.weights ? ` · ${cam.weights}` : ""}${cam.frame_size ? ` · ${cam.frame_size[0]}×${cam.frame_size[1]}` : ""} · <span data-fps>${running ? `${cam.fps} fps` : ""}</span></p>
         </div>
         <div class="actions">
-          <a class="btn" href="#/cameras/${cam.id}/zones">${icon("zone", "ic-sm")}Zones (${cam.zones.length})</a>
-          <button class="btn" id="fullscreen" ${running ? "" : raw("disabled")}>${icon("expand", "ic-sm")}Full screen</button>
+          <a class="btn" href="#/cameras/${cam.id}/zones">${icon("zone", "ic-sm")}Zonas (${cam.zones.length})</a>
+          <button class="btn" id="fullscreen" ${running ? "" : raw("disabled")}>${icon("expand", "ic-sm")}Pantalla completa</button>
           ${running
-            ? html`<button class="btn" data-act="stop">${icon("stop", "ic-sm")}Stop</button>`
-            : html`<button class="btn primary" data-act="start" ${cam.enabled ? "" : raw("disabled")}>${icon("play", "ic-sm")}Start</button>`}
+            ? html`<button class="btn" data-act="stop">${icon("stop", "ic-sm")}Detener</button>`
+            : html`<button class="btn primary" data-act="start" ${cam.enabled ? "" : raw("disabled")}>${icon("play", "ic-sm")}Iniciar</button>`}
         </div>
       </div>
       ${cam.status === "error" ? html`<div class="notice bad" style="margin-bottom:14px">${cam.error}</div>` : ""}
@@ -43,16 +43,16 @@ export async function mount(main, [id]) {
         <div class="stack">
           <div class="card cam">
             <div class="cam-view" id="view">${running
-              ? html`<img src="/api/cameras/${cam.id}/stream?ts=${Date.now()}" alt="Live view of ${cam.name}">`
-              : html`<div class="placeholder">${icon("live")}<div>Camera stopped</div></div>`}</div>
+              ? html`<img src="/api/cameras/${cam.id}/stream?ts=${Date.now()}" alt="Vista en vivo de ${cam.name}">`
+              : html`<div class="placeholder">${icon("live")}<div>Cámara detenida</div></div>`}</div>
           </div>
           <section class="card">
-            <div class="card-head"><h2>${icon("users")}Workers in view</h2><span class="muted small" id="wcount"></span></div>
+            <div class="card-head"><h2>${icon("users")}Trabajadores en vista</h2><span class="muted small" id="wcount"></span></div>
             <div id="workers">${workersTable(cam.workers || [])}</div>
           </section>
         </div>
         <section class="card">
-          <div class="card-head"><h2>${icon("alert")}Recent violations</h2><a class="small muted" href="#/violations?camera_id=${cam.id}">See all</a></div>
+          <div class="card-head"><h2>${icon("alert")}Violaciones recientes</h2><a class="small muted" href="#/violations?camera_id=${cam.id}">Ver todas</a></div>
           <div id="recent"></div>
         </section>
       </div>`);

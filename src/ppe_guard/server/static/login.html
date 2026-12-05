@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#000000">
-  <title>Sign in · Vig.IA Industrial</title>
+  <title>Iniciar sesión · Vig.IA Industrial</title>
   <link rel="icon" href="/static/img/mark-64.png" type="image/png">
   <link rel="stylesheet" href="/static/css/app.css">
   <script>
@@ -17,20 +17,20 @@
     <section class="login-hero">
       <img class="login-logo" src="/static/img/logo.webp" alt="Vig.IA Industrial" width="960" height="640">
       <div>
-        <h1>Workplace safety monitoring with <em>computer vision and audio</em>.</h1>
-        <p>PPE compliance on every camera, restricted-zone alerts and emergency sound detection, with evidence and reports. Runs on your own hardware.</p>
+        <h1>Monitoreo de seguridad industrial con <em>visión artificial y audio</em>.</h1>
+        <p>Cumplimiento de EPP en cada cámara, alertas de zonas restringidas y detección de emergencias sonoras, con evidencia y reportes. Corre en tu propio hardware.</p>
       </div>
-      <div class="note">Authorised personnel only</div>
+      <div class="note">Solo personal autorizado</div>
     </section>
     <section class="login-side">
       <div class="card login-card">
-        <div class="eyebrow">Control room</div>
-        <h2>Sign in</h2>
+        <div class="eyebrow">Sala de control</div>
+        <h2>Iniciar sesión</h2>
         <form id="login">
-          <label class="field">Password<input type="password" id="password" autocomplete="current-password" required autofocus></label>
-          <label class="check"><input type="checkbox" id="remember">Keep me signed in for 30 days</label>
+          <label class="field">Contraseña<input type="password" id="password" autocomplete="current-password" required autofocus></label>
+          <label class="check"><input type="checkbox" id="remember">Mantenerme conectado por 30 días</label>
           <div class="error-text" id="error" role="alert"></div>
-          <button class="btn primary" type="submit">Sign in</button>
+          <button class="btn primary" type="submit">Entrar</button>
         </form>
       </div>
     </section>
@@ -49,7 +49,7 @@
         body: JSON.stringify({ password: document.getElementById("password").value, remember: document.getElementById("remember").checked }),
       });
       if (r.ok) { location.replace(safeNext); return; }
-      let msg = "Could not sign in";
+      let msg = "No se pudo iniciar sesión";
       try { msg = (await r.json()).detail || msg; } catch {}
       err.textContent = msg.charAt(0).toUpperCase() + msg.slice(1) + ".";
       document.getElementById("password").select();

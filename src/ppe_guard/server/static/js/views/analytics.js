@@ -4,10 +4,10 @@ import { bus } from "../store.js";
 import { hbars, heatmap, rateLine, stackedBars } from "../charts.js";
 
 const SERIES = [
-  { key: "helmet", label: "Hard hat", color: "var(--s1)" },
-  { key: "vest", label: "Vest", color: "var(--s2)" },
-  { key: "mask", label: "Mask", color: "var(--s3)" },
-  { key: "zone", label: "No-entry zone", color: "var(--s4)" },
+  { key: "helmet", label: "Casco", color: "var(--s1)" },
+  { key: "vest", label: "Chaleco", color: "var(--s2)" },
+  { key: "mask", label: "Mascarilla", color: "var(--s3)" },
+  { key: "zone", label: "Zona restringida", color: "var(--s4)" },
 ];
 
 const shortDate = (iso) => new Date(`${iso}T00:00`).toLocaleDateString([], { month: "short", day: "numeric" });
@@ -18,25 +18,25 @@ export async function mount(main, _params, query) {
   const f = { days: Number(query.get("days")) || 7, camera_id: query.get("camera_id") || "" };
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Insight</div><h1>Analytics</h1><p>How compliance is trending, and when and where violations happen.</p></div>
+      <div><div class="eyebrow">Análisis</div><h1>Analíticas</h1><p>Tendencias de cumplimiento y cuándo y dónde ocurren las violaciones.</p></div>
       <div class="actions">
-        <div class="seg" id="range">${[7, 30, 90].map((d) => html`<button data-days="${d}">${d} days</button>`)}</div>
-        <select id="cam" style="width:auto"><option value="">All cameras</option>${cams.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
-        <a class="btn" href="#/reports">${icon("report", "ic-sm")}Report</a>
+        <div class="seg" id="range">${[7, 30, 90].map((d) => html`<button data-days="${d}">${d} días</button>`)}</div>
+        <select id="cam" style="width:auto"><option value="">Todas las cámaras</option>${cams.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
+        <a class="btn" href="#/reports">${icon("report", "ic-sm")}Reporte</a>
       </div>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="grid-2">
-      <section class="card"><div class="card-head"><div><h2>${icon("chart")}Violations per day</h2><p>Counted by what was missing. One violation can miss two items.</p></div></div>
+      <section class="card"><div class="card-head"><div><h2>${icon("chart")}Violaciones por día</h2><p>Contadas por lo que faltaba. Una violación puede incluir dos elementos.</p></div></div>
         <div class="card-pad"><div class="legend">${SERIES.map((s) => html`<span><i style="background:${s.color}"></i>${s.label}</span>`)}</div><div id="c-daily"></div></div></section>
-      <section class="card"><div class="card-head"><div><h2>${icon("shield")}Compliance rate</h2><p>Share of monitored worker-time without an open violation.</p></div></div>
+      <section class="card"><div class="card-head"><div><h2>${icon("shield")}Tasa de cumplimiento</h2><p>Porcentaje del tiempo monitorizado sin una violación abierta.</p></div></div>
         <div class="card-pad"><div id="c-rate"></div></div></section>
-      <section class="card"><div class="card-head"><div><h2>${icon("clock")}When violations start</h2><p>Day of the week by hour of the day, local time.</p></div></div>
+      <section class="card"><div class="card-head"><div><h2>${icon("clock")}Cuándo ocurren las violaciones</h2><p>Día de la semana por hora del día, hora local.</p></div></div>
         <div class="card-pad"><div id="c-heat"></div></div></section>
-      <section class="card"><div class="card-head"><div><h2>${icon("hardhat")}What is missing</h2><p>Violations by item or zone.</p></div></div>
+      <section class="card"><div class="card-head"><div><h2>${icon("hardhat")}Qué falta</h2><p>Violaciones por elemento o zona.</p></div></div>
         <div class="card-pad"><div id="c-items"></div></div></section>
-      <section class="card"><div class="card-head"><h2>${icon("video")}By camera</h2></div><div id="c-cams"></div></section>
-      <section class="card"><div class="card-head"><div><h2>${icon("zone")}No-entry zones</h2><p>Entries per zone.</p></div></div>
+      <section class="card"><div class="card-head"><h2>${icon("video")}Por cámara</h2></div><div id="c-cams"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${icon("zone")}Zonas restringidas</h2><p>Ingresos por zona.</p></div></div>
         <div class="card-pad"><div id="c-zones"></div></div></section>
     </div>`);
 
@@ -55,11 +55,11 @@ export async function mount(main, _params, query) {
     cleanups.splice(0).forEach((fn) => fn());
     const t = a.totals;
     render($("#kpis", main), html`
-      ${kpi({ label: "Violations", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} PPE · ${fmtNum(t.zone)} no-entry` })}
-      ${kpi({ label: "Compliance rate", value: fmtPct(t.compliance_rate), tone: rateClass(t.compliance_rate), icon: "shield", sub: `over ${fmtNum(t.worker_hours)} worker-hours` })}
-      ${kpi({ label: "Typical duration", value: fmtDuration(t.median_duration), icon: "timer", sub: `median · average ${fmtDuration(t.avg_duration)}` })}
-      ${kpi({ label: "Reviewed", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "of violations in this period" })}
-      ${kpi({ label: "Peak workers", value: fmtNum(t.peak_workers), icon: "users", sub: "on one camera at once" })}`);
+      ${kpi({ label: "Violaciones", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} EPP · ${fmtNum(t.zone)} zona restringida` })}
+      ${kpi({ label: "Tasa de cumplimiento", value: fmtPct(t.compliance_rate), tone: rateClass(t.compliance_rate), icon: "shield", sub: `en ${fmtNum(t.worker_hours)} horas-trabajador` })}
+      ${kpi({ label: "Duración típica", value: fmtDuration(t.median_duration), icon: "timer", sub: `mediana · promedio ${fmtDuration(t.avg_duration)}` })}
+      ${kpi({ label: "Revisadas", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "de las violaciones en este período" })}
+      ${kpi({ label: "Pico de trabajadores", value: fmtNum(t.peak_workers), icon: "users", sub: "en una cámara a la vez" })}`);
 
     const labels = a.daily.map((d) => shortDate(d.date));
     cleanups.push(stackedBars($("#c-daily", main), {
@@ -74,12 +74,12 @@ export async function mount(main, _params, query) {
         tipTitle: (i) => `${longDate(a.daily[i].date)} · ${a.daily[i].worker_hours} worker-hours`,
       }));
     } else {
-      render($("#c-rate", main), html`<div class="empty small">No monitored worker-time yet. Run a camera to start collecting it.</div>`);
+      render($("#c-rate", main), html`<div class="empty small">Sin tiempo monitorizado aún. Activa una cámara para comenzar a recopilar datos.</div>`);
     }
     heatmap($("#c-heat", main), a.heatmap);
     hbars($("#c-items", main), SERIES.map((s) => ({ label: s.label, value: a.by_item[s.key] || 0, color: s.color })).filter((r) => r.value > 0 || r.label !== "Mask"));
     render($("#c-cams", main), a.by_camera.length ? html`<div class="table-wrap"><table class="table">
-      <thead><tr><th>Camera</th><th class="num">Violations</th><th class="num">Worker-hours</th><th class="num">Compliance</th></tr></thead>
+      <thead><tr><th>Cámara</th><th class="num">Violaciones</th><th class="num">Horas-trabajador</th><th class="num">Cumplimiento</th></tr></thead>
       <tbody>${a.by_camera.map((c) => html`<tr><td><a href="#/cameras/${c.camera_id}">${c.camera_name}</a></td><td class="num">${fmtNum(c.violations)}</td><td class="num">${c.worker_hours}</td><td class="num"><span class="rate ${rateClass(c.compliance_rate)}">${fmtPct(c.compliance_rate)}</span></td></tr>`)}</tbody>
       </table></div>` : html`<div class="empty small">No camera data for this period.</div>`);
     hbars($("#c-zones", main), a.by_zone.map((z) => ({ label: z.zone, value: z.violations, color: "var(--s4)" })));

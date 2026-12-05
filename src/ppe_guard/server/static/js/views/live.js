@@ -3,8 +3,8 @@ import { $, $$, api, errorToast, fmtPct, fmtTime, html, icon, ITEM_LABEL, kpi, r
 import { bus } from "../store.js";
 
 const STATUS = {
-  running: ["good", "Live"], starting: ["info", "Starting"], reconnecting: ["warn", "Reconnecting"],
-  stopped: ["", "Stopped"], ended: ["", "Ended"], error: ["bad", "Error"],
+  running: ["good", "En vivo"], starting: ["info", "Iniciando"], reconnecting: ["warn", "Reconectando"],
+  stopped: ["", "Detenida"], ended: ["", "Finalizada"], error: ["bad", "Error"],
 };
 
 export function statusPill(status) {
@@ -18,15 +18,15 @@ export function workerChip(w) {
     const [cls, m] = mark[w.items[i]] || mark.unknown;
     return html`<span class="${cls}">${ITEM_LABEL[i]} ${m}</span>`;
   });
-  if (w.intrusion) items.push(html`<span class="no">in ${w.intrusion}</span>`);
-  if (w.state === "unmonitored") items.push(html`<span class="unk">no PPE needed here</span>`);
+  if (w.intrusion) items.push(html`<span class="no">en ${w.intrusion}</span>`);
+  if (w.state === "unmonitored") items.push(html`<span class="unk">sin EPP requerido aquí</span>`);
   return html`<span class="chip ${w.state}" title="${workerName(w.key)}"><span class="id">${w.synthetic ? "?" : "#"}${w.key.slice(1)}</span>${items}</span>`;
 }
 
 export function workersFoot(workers) {
   const real = workers.filter((w) => !w.synthetic || w.state === "violation");
-  if (!real.length) return html`<span class="muted">No workers in view</span>`;
-  return html`${real.slice(0, 12).map(workerChip)}${real.length > 12 ? html`<span class="muted">+${real.length - 12} more</span>` : ""}`;
+  if (!real.length) return html`<span class="muted">Sin trabajadores en vista</span>`;
+  return html`${real.slice(0, 12).map(workerChip)}${real.length > 12 ? html`<span class="muted">+${real.length - 12} más</span>` : ""}`;
 }
 
 export const sourceLabel = (src) => (src.match(/^\d+$/) ? `Webcam ${src}` : src.split(/[\\/]/).pop());
@@ -40,8 +40,8 @@ function camCard(c) {
       <div class="cam-media">
         <a class="cam-view ${violating ? "violating" : ""}" href="#/cameras/${c.id}" aria-label="Open ${c.name}">
           ${running
-            ? html`<img src="/api/cameras/${c.id}/stream?ts=${Date.now()}" alt="Live view of ${c.name}">`
-            : html`<div class="placeholder">${icon("video")}<div>${c.enabled ? "Camera stopped" : "Camera disabled"}</div>${err}</div>`}
+            ? html`<img src="/api/cameras/${c.id}/stream?ts=${Date.now()}" alt="Vista en vivo de ${c.name}">`
+            : html`<div class="placeholder">${icon("video")}<div>${c.enabled ? "Cámara detenida" : "Cámara deshabilitada"}</div>${err}</div>`}
         </a>
         <div class="cam-top">
           <span data-status>${statusPill(c.status)}</span>
@@ -51,19 +51,19 @@ function camCard(c) {
       </div>
       <div class="cam-head">
         <span class="src" title="${c.source}">${sourceLabel(c.source)}${c.zones?.length ? ` · ${c.zones.length} zone${c.zones.length > 1 ? "s" : ""}` : ""}</span>
-        <a class="icon-btn sm" href="#/cameras/${c.id}/zones" title="Edit zones" aria-label="Edit zones for ${c.name}">${icon("zone", "ic-sm")}</a>
+        <a class="icon-btn sm" href="#/cameras/${c.id}/zones" title="Editar zonas" aria-label="Editar zonas de ${c.name}">${icon("zone", "ic-sm")}</a>
         ${running
-          ? html`<button class="btn sm" data-act="stop">${icon("stop", "ic-sm")}Stop</button>`
-          : html`<button class="btn sm primary" data-act="start" ${c.enabled ? "" : raw("disabled")}>${icon("play", "ic-sm")}Start</button>`}
+          ? html`<button class="btn sm" data-act="stop">${icon("stop", "ic-sm")}Detener</button>`
+          : html`<button class="btn sm primary" data-act="start" ${c.enabled ? "" : raw("disabled")}>${icon("play", "ic-sm")}Iniciar</button>`}
       </div>
-      <div class="cam-foot" data-workers>${running ? workersFoot(c.workers || []) : html`<span class="muted">Not monitoring</span>`}</div>
+      <div class="cam-foot" data-workers>${running ? workersFoot(c.workers || []) : html`<span class="muted">Sin monitoreo</span>`}</div>
     </article>`;
 }
 
 function feedItem(v, event) {
   const closed = event === "closed";
-  const what = v.kind === "zone" ? `entered ${v.zone_name || "a no-entry zone"}` : violationTitle(v).toLowerCase();
-  const text = closed ? `cleared after ${Math.max(1, Math.round((v.ended_at || v.last_seen) - v.started_at))}s` : what;
+  const what = v.kind === "zone" ? `ingresó a ${v.zone_name || "zona restringida"}` : violationTitle(v).toLowerCase();
+  const text = closed ? `cerrado tras ${Math.max(1, Math.round((v.ended_at || v.last_seen) - v.started_at))}s` : what;
   return html`<a class="feed-item ${closed ? "closed" : ""}" href="#/violations/${v.id}">
     <span class="bar"></span>
     <span><b>${v.camera_name}</b> · ${workerName(v.worker_key)} ${text}<br><span class="t">${fmtTime(closed ? v.ended_at || v.last_seen : v.started_at)}</span></span>
@@ -72,36 +72,39 @@ function feedItem(v, event) {
 
 function kpis(s) {
   return html`
-    ${kpi({ label: "Open violations", value: s.ongoing, icon: "siren", alert: s.ongoing > 0, sub: `${s.violating_now} worker(s) right now` })}
-    ${kpi({ label: "Violations today", value: s.today, icon: "alert", sub: `${s.unacknowledged} awaiting review` })}
-    ${kpi({ label: "Compliance today", value: fmtPct(s.compliance_today), tone: rateClass(s.compliance_today), icon: "shield", sub: "share of monitored worker-time" })}
-    ${kpi({ label: "Workers in view", value: s.workers_in_view, icon: "users", sub: "across running cameras" })}
-    ${kpi({ label: "Cameras live", value: s.cameras_running, of: s.cameras_total, icon: "video", sub: s.alert_error ? "alert delivery failing" : "streams running" })}`;
+    ${kpi({ label: "Violaciones abiertas", value: s.ongoing, icon: "siren", alert: s.ongoing > 0, sub: `${s.violating_now} trabajador(es) ahora mismo` })}
+    ${kpi({ label: "Violaciones hoy", value: s.today, icon: "alert", sub: `${s.unacknowledged} pendientes de revisión` })}
+    ${kpi({ label: "Cumplimiento hoy", value: fmtPct(s.compliance_today), tone: rateClass(s.compliance_today), icon: "shield", sub: "tiempo monitorizado sin violación" })}
+    ${kpi({ label: "Trabajadores en vista", value: s.workers_in_view, icon: "users", sub: "en cámaras activas" })}
+    ${kpi({ label: "Cámaras en vivo", value: s.cameras_running, of: s.cameras_total, icon: "video", sub: s.alert_error ? "fallo en envío de alertas" : "streams activos" })}`;
 }
 
 export async function mount(main) {
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Monitor</div><h1>Live</h1><p>Every camera, its workers and what they're missing, as it happens.</p></div>
+      <div><div class="eyebrow">Monitor</div><h1>En vivo</h1><p>Cada cámara, sus trabajadores y lo que les falta, en tiempo real.</p></div>
       <div class="actions">
-        <button class="btn" id="start-all">${icon("play", "ic-sm")}Start all</button>
-        <a class="btn" href="#/settings/cameras">${icon("plus", "ic-sm")}Add camera</a>
+        <button class="btn" id="start-all">${icon("play", "ic-sm")}Iniciar todas</button>
+        <button class="btn danger" id="stop-all">${icon("stop", "ic-sm")}Detener todas</button>
+        <a class="btn" href="#/settings/cameras">${icon("plus", "ic-sm")}Agregar cámara</a>
       </div>
     </div>
     <div class="kpis" id="kpis">${raw('<div class="card kpi skeleton" style="height:96px"></div>'.repeat(5))}</div>
     <div class="live-layout">
       <div class="cams" id="cams"></div>
       <section class="card">
-        <div class="card-head"><h2>${icon("activity")}Live events</h2><a class="small muted" href="#/violations">All violations →</a></div>
-        <div class="feed" id="feed"><div class="empty small">No events yet.</div></div>
+        <div class="card-head"><h2>${icon("activity")}Eventos en vivo</h2><a class="small muted" href="#/violations">Todas las violaciones →</a></div>
+        <div class="feed" id="feed"><div class="empty small">Sin eventos aún.</div></div>
       </section>
     </div>`);
 
   let cams = [];
   const drawCams = () => {
     const el = $("#cams", main);
+    // Stop any MJPEG streams still downloading before redrawing
+    $$("img[src*='/stream']", el).forEach((img) => { img.src = ""; });
     if (!cams.length) {
-      render(el, html`<div class="card empty">${icon("video")}<h3>No cameras yet</h3><p>Add a webcam, video file or RTSP stream in <a href="#/settings/cameras">Settings → Cameras</a>.</p></div>`);
+      render(el, html`<div class="card empty">${icon("video")}<h3>Sin cámaras aún</h3><p>Agrega una cámara, archivo de vídeo o stream RTSP en <a href="#/settings/cameras">Configuración → Cámaras</a>.</p></div>`);
       return;
     }
     render(el, html`${cams.map(camCard)}`);
@@ -122,6 +125,15 @@ export async function mount(main) {
   $("#start-all", main).addEventListener("click", async () => {
     for (const c of cams.filter((x) => x.enabled && !["running", "starting"].includes(x.status))) {
       try { await api(`/api/cameras/${c.id}/start`, { method: "POST" }); } catch (err) { errorToast(err); }
+    }
+    loadCams();
+  });
+
+  $("#stop-all", main).addEventListener("click", async () => {
+    // Stop MJPEG streams immediately before the API calls
+    $$("img[src*='/stream']", main).forEach((img) => { img.src = ""; });
+    for (const c of cams.filter((x) => ["running", "starting", "reconnecting"].includes(x.status))) {
+      try { await api(`/api/cameras/${c.id}/stop`, { method: "POST" }); } catch (err) { errorToast(err); }
     }
     loadCams();
   });

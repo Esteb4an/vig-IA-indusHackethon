@@ -3,12 +3,12 @@ import { $, $$, api, confirmDialog, errorToast, fmtDuration, fmtTime, html, icon
 import { bus, refreshBadge } from "../store.js";
 
 const PAGE = 25;
-const PERIODS = { "": "All time", 1: "Last 24 hours", 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days" };
+const PERIODS = { "": "Todo el tiempo", 1: "Últimas 24 horas", 7: "Últimos 7 días", 30: "Últimos 30 días", 90: "Últimos 90 días" };
 
 function statusPill(v) {
-  const ongoing = v.ongoing ? html`<span class="pill bad"><span class="dot"></span>Ongoing</span> ` : "";
-  if (v.acknowledged) return html`${ongoing}<span class="pill good">${icon("check", "ic-sm")}Reviewed</span>`;
-  return v.ongoing ? ongoing : html`<span class="pill">Needs review</span>`;
+  const ongoing = v.ongoing ? html`<span class="pill bad"><span class="dot"></span>En curso</span> ` : "";
+  if (v.acknowledged) return html`${ongoing}<span class="pill good">${icon("check", "ic-sm")}Revisado</span>`;
+  return v.ongoing ? ongoing : html`<span class="pill">Pendiente de revisión</span>`;
 }
 
 export async function openViolation(id, { onChange } = {}) {
@@ -38,21 +38,21 @@ export async function openViolation(id, { onChange } = {}) {
             <dt>Camera</dt><dd>${v.camera_name}</dd>
             <dt>Worker</dt><dd>${workerName(v.worker_key)}</dd>
             <dt>Started</dt><dd>${fmtTime(v.started_at, { full: true, seconds: true })}</dd>
-            <dt>${v.ongoing ? "Last seen" : "Ended"}</dt><dd>${fmtTime(v.ended_at || v.last_seen, { full: true, seconds: true })}</dd>
-            <dt>Duration</dt><dd>${fmtDuration(v.duration)}${v.ongoing ? " so far" : ""}</dd>
-            <dt>Evidence</dt><dd>${v.snapshots.length} snapshot(s)${v.clip ? ", 1 clip" : ""}</dd>
+            <dt>${v.ongoing ? "Última vez visto" : "Finalizado"}</dt><dd>${fmtTime(v.ended_at || v.last_seen, { full: true, seconds: true })}</dd>
+            <dt>Duración</dt><dd>${fmtDuration(v.duration)}${v.ongoing ? " hasta ahora" : ""}</dd>
+            <dt>Evidencia</dt><dd>${v.snapshots.length} captura(s)${v.clip ? ", 1 clip" : ""}</dd>
             <dt>ID</dt><dd class="mono">${v.id}</dd>
           </dl>
-          <label class="field">Note<textarea id="note" rows="3" maxlength="2000" placeholder="e.g. Spoke to the worker, hard hat issued">${v.note || ""}</textarea></label>
-          <label class="check"><input type="checkbox" id="ack" ${v.acknowledged ? raw("checked") : ""}>Reviewed</label>
+          <label class="field">Nota<textarea id="note" rows="3" maxlength="2000" placeholder="Ej: Se habló con el trabajador, se entregó casco">${v.note || ""}</textarea></label>
+          <label class="check"><input type="checkbox" id="ack" ${v.acknowledged ? raw("checked") : ""}>Revisado</label>
         </div>
       </div>
     </div>
     <div class="dialog-foot">
-      <button class="btn danger" id="del">${icon("trash", "ic-sm")}Delete</button>
+      <button class="btn danger" id="del">${icon("trash", "ic-sm")}Eliminar</button>
       <span class="spacer"></span>
-      <a class="btn" id="dl" href="#" download>${icon("download", "ic-sm")}Download</a>
-      <button class="btn primary" id="save">Save</button>
+      <a class="btn" id="dl" href="#" download>${icon("download", "ic-sm")}Descargar</a>
+      <button class="btn primary" id="save">Guardar</button>
     </div>`, { onClose: () => { if (location.hash.startsWith(`#/violations/${id}`)) history.replaceState(null, "", "#/violations"); } });
 
   const show = (i) => {
@@ -76,7 +76,7 @@ export async function openViolation(id, { onChange } = {}) {
   $("#save", d).addEventListener("click", async () => {
     try {
       await api(`/api/violations/${id}/ack`, { method: "POST", body: { acknowledged: $("#ack", d).checked, note: $("#note", d).value } });
-      toast("Saved");
+      toast("Guardado");
       d.close();
       refreshBadge();
       onChange?.();
@@ -84,8 +84,8 @@ export async function openViolation(id, { onChange } = {}) {
   });
   $("#del", d).addEventListener("click", async () => {
     d.close();
-    if (!(await confirmDialog("Delete violation?", "Its snapshots and clip are deleted too. This cannot be undone.", "Delete"))) return;
-    try { await api(`/api/violations/${id}`, { method: "DELETE" }); toast("Deleted"); refreshBadge(); onChange?.(); } catch (e) { errorToast(e); }
+    if (!(await confirmDialog("¿Eliminar violación?", "Las capturas y el clip también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
+    try { await api(`/api/violations/${id}`, { method: "DELETE" }); toast("Eliminada"); refreshBadge(); onChange?.(); } catch (e) { errorToast(e); }
   });
 }
 
@@ -96,30 +96,30 @@ export async function mount(main, [openId], query) {
 
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Monitor</div><h1>Violations</h1><p>Every PPE and no-entry violation, with snapshots and clips. Review them to keep a record of what was done.</p></div>
-      <div class="actions"><a class="btn" id="export" href="#">${icon("download", "ic-sm")}Export CSV</a></div>
+      <div><div class="eyebrow">Monitor</div><h1>Violaciones</h1><p>Todas las violaciones de EPP y zonas restringidas, con capturas y clips. Revísalas para mantener un registro.</p></div>
+      <div class="actions"><a class="btn" id="export" href="#">${icon("download", "ic-sm")}Exportar CSV</a></div>
     </div>
     <section class="card">
       <form class="filters" id="filters">
-        <label class="field">Camera<select name="camera_id"><option value="">All cameras</option>${cams.map((c) => html`<option value="${c.id}" ${f.camera_id === c.id ? raw("selected") : ""}>${c.name}</option>`)}</select></label>
-        <label class="field">Type<select name="kind"><option value="">All types</option><option value="ppe">Missing PPE</option><option value="zone">No-entry zone</option></select></label>
-        <label class="field">Missing<select name="item"><option value="">Any item</option><option value="helmet">Hard hat</option><option value="vest">Vest</option><option value="mask">Mask</option></select></label>
-        <label class="field">Period<select name="period">${Object.entries(PERIODS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
-        <label class="field">Status<select name="status"><option value="">Any</option><option value="ongoing">Ongoing</option><option value="ended">Ended</option></select></label>
-        <label class="field">Review<select name="review"><option value="">Any</option><option value="no">Needs review</option><option value="yes">Reviewed</option></select></label>
-        <label class="field">Sort<select name="sort">
-          <option value="started_at:desc">Newest first</option><option value="started_at:asc">Oldest first</option>
-          <option value="duration:desc">Longest first</option><option value="camera_id:asc">Camera</option></select></label>
+        <label class="field">Cámara<select name="camera_id"><option value="">Todas las cámaras</option>${cams.map((c) => html`<option value="${c.id}" ${f.camera_id === c.id ? raw("selected") : ""}>${c.name}</option>`)}</select></label>
+        <label class="field">Tipo<select name="kind"><option value="">Todos</option><option value="ppe">EPP faltante</option><option value="zone">Zona restringida</option></select></label>
+        <label class="field">Faltante<select name="item"><option value="">Cualquier elemento</option><option value="helmet">Casco</option><option value="vest">Chaleco</option><option value="mask">Mascarilla</option></select></label>
+        <label class="field">Período<select name="period">${Object.entries(PERIODS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
+        <label class="field">Estado<select name="status"><option value="">Cualquiera</option><option value="ongoing">En curso</option><option value="ended">Finalizada</option></select></label>
+        <label class="field">Revisión<select name="review"><option value="">Cualquiera</option><option value="no">Pendiente</option><option value="yes">Revisada</option></select></label>
+        <label class="field">Ordenar<select name="sort">
+          <option value="started_at:desc">Más reciente primero</option><option value="started_at:asc">Más antigua primero</option>
+          <option value="duration:desc">Más larga primero</option><option value="camera_id:asc">Por cámara</option></select></label>
       </form>
       <div class="bulkbar" id="bulk" hidden><span id="bulk-n"></span><span class="spacer"></span>
-        <button class="btn sm" data-bulk="ack">${icon("check", "ic-sm")}Mark reviewed</button>
-        <button class="btn sm" data-bulk="unack">Mark unreviewed</button>
-        <button class="btn sm danger" data-bulk="delete">${icon("trash", "ic-sm")}Delete</button></div>
+        <button class="btn sm" data-bulk="ack">${icon("check", "ic-sm")}Marcar revisadas</button>
+        <button class="btn sm" data-bulk="unack">Marcar sin revisar</button>
+        <button class="btn sm danger" data-bulk="delete">${icon("trash", "ic-sm")}Eliminar</button></div>
       <div class="table-wrap"><table class="table">
-        <thead><tr><th style="width:32px"><input type="checkbox" id="all" aria-label="Select all on this page"></th><th>Snapshot</th><th>What</th><th>Camera</th><th>Worker</th><th>Started</th><th class="num">Duration</th><th>Status</th></tr></thead>
+        <thead><tr><th style="width:32px"><input type="checkbox" id="all" aria-label="Seleccionar todos"></th><th>Captura</th><th>Qué falta</th><th>Cámara</th><th>Trabajador</th><th>Inicio</th><th class="num">Duración</th><th>Estado</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
-      <div class="pager"><span id="count"></span><span class="row-tight"><button class="btn sm" id="prev">Previous</button><button class="btn sm" id="next">Next</button></span></div>
+      <div class="pager"><span id="count"></span><span class="row-tight"><button class="btn sm" id="prev">Anterior</button><button class="btn sm" id="next">Siguiente</button></span></div>
     </section>`);
 
   const params = (forExport = false) => {
@@ -191,10 +191,10 @@ export async function mount(main, [openId], query) {
     const b = e.target.closest("[data-bulk]");
     if (!b) return;
     const action = b.dataset.bulk;
-    if (action === "delete" && !(await confirmDialog(`Delete ${selected.size} violation(s)?`, "Their snapshots and clips are deleted too. This cannot be undone.", "Delete"))) return;
+    if (action === "delete" && !(await confirmDialog(`¿Eliminar ${selected.size} violación(es)?`, "Sus capturas y clips también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
     try {
       const r = await api("/api/violations/bulk", { method: "POST", body: { ids: [...selected], action } });
-      toast(`${r.affected} violation(s) updated`);
+      toast(`${r.affected} violación(es) actualizada(s)`);
       selected.clear();
       refreshBadge();
       load();
