@@ -40,6 +40,7 @@ class FakeDetector:
             Detection("Person", 0.9, person, 1 if track else None),
             Detection("NO-Hardhat" if bare else "Hardhat", 0.85, head),
             Detection("Safety Vest", 0.8, torso),
+            Detection("Mask", 0.8, head),
         ]
 
 

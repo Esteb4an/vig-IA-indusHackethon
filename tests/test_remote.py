@@ -134,3 +134,76 @@ def test_area_on_join_and_voice_alerts_shared_by_area(tmp_path, monkeypatch):
         assert "📍 Área: Almacén 1\n" in message_text(AlertSettings(), ev)
         ev["areas"] = ["Zona de carga"]
         assert "📍 Área: Almacén 1 · Zona de carga\n" in message_text(AlertSettings(), ev)
+
+
+def test_pairing_key_is_stable_and_replaces_a_short_one(tmp_path):
+    from ppe_guard.remote import pairing_key
+
+    secret = tmp_path / "remote_key.txt"
+    secret.write_text("too-short", encoding="utf-8")
+    key = pairing_key(tmp_path)
+    assert len(key) >= 16 and key != "too-short"
+    assert pairing_key(tmp_path) == key
+
+
+def test_alert_box_forgets_old_alerts():
+    from ppe_guard.remote import AlertBox
+
+    box = AlertBox()
+    box.add("remote-1", "ppe", ["helmet"], camera="Cámara 1")
+    assert box.since("remote-1", 0)[0]["missing"] == ["helmet"]
+    box._items["remote-1"][0]["t"] -= AlertBox.KEEP_SECONDS + 1
+    assert box.since("remote-1", 0) == []
+
+
+def test_certificate_regenerates_when_the_address_changes(tmp_path, monkeypatch):
+    monkeypatch.setattr("ppe_guard.remote.lan_ips", lambda: ["10.0.0.8"])
+    cert, key = ensure_certificate(tmp_path)
+    first = cert.read_bytes()
+    monkeypatch.setattr("ppe_guard.remote.lan_ips", lambda: ["10.9.9.9"])
+    again, _ = ensure_certificate(tmp_path)
+    assert again == cert and key.exists() and cert.read_bytes() != first
+
+
+def test_connect_page_serves_the_voice_alerts(tmp_path):
+    with TestClient(create_app(tmp_path, autostart=False)) as c:
+        html = c.get("/conectar").text
+        assert "Conectar esta cámara" in html and "AudioContext" in html and "Probar sonido" in html
+        for name in ("sin_casco.mp3", "sin_chaleco.mp3", "sin_barbijo.mp3", "sin_epp_completo.mp3"):
+            r = c.get(f"/static/sounds/{name}")
+            assert r.status_code == 200 and r.headers["content-type"].startswith("audio/") and len(r.content) > 1000
+
+
+def test_phone_stream_opens_a_violation_and_the_area_hears_it(tmp_path, fake_detector):
+    """Frames from a phone run the real camera worker and come back as a voice alert."""
+    import time
+
+    app = create_app(tmp_path, autostart=False)
+    with TestClient(app) as c:
+        key = pairing_key(tmp_path)
+        settings = c.get("/api/settings").json()
+        settings["compliance"].update(violation_delay=0.3, clear_after=0.4, lost_timeout=1)
+        assert c.put("/api/settings", json=settings).status_code == 200
+        heard = c.post(f"/api/remote/register?k={key}", json={"area": "Taller"}).json()
+        sender = c.post(f"/api/remote/register?k={key}", json={"area": "Taller"}).json()
+        bright = _jpeg((255, 255, 255))
+        alerts, seq = [], sender["alert_seq"]
+        deadline = time.time() + 12
+        while time.time() < deadline and not alerts:
+            body = c.post(
+                f"/api/remote/{sender['camera_id']}/frame?k={key}&a={seq}",
+                content=bright, headers={"Content-Type": "image/jpeg"},
+            ).json()
+            alerts = body["alerts"]
+            time.sleep(0.05)
+        assert alerts, "the phone never received the voice alert"
+        assert alerts[0]["missing"] == ["helmet"] and alerts[0]["area"] == "Taller"
+        shared = c.post(
+            f"/api/remote/{heard['camera_id']}/frame?k={key}&a={heard['alert_seq']}",
+            content=_jpeg((0, 0, 0)), headers={"Content-Type": "image/jpeg"},
+        ).json()["alerts"]
+        assert any(a["missing"] == ["helmet"] and a["camera"] == sender["name"] for a in shared)
+        items = c.get("/api/violations").json()["items"]
+        assert any(v["camera_id"] == sender["camera_id"] and v["missing"] == ["helmet"] for v in items)
+        c.post(f"/api/cameras/{sender['camera_id']}/stop")
+        c.post(f"/api/cameras/{heard['camera_id']}/stop")

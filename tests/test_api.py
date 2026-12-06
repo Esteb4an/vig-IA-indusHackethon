@@ -37,7 +37,7 @@ def test_health_and_index(client):
 
 def test_settings_roundtrip_and_validation(client):
     s = client.get("/api/settings").json()
-    assert s["compliance"]["required_ppe"] == {"helmet": True, "vest": True, "mask": False}
+    assert s["compliance"]["required_ppe"] == {"helmet": True, "vest": True, "mask": True}
     s["compliance"]["violation_delay"] = 4
     s["compliance"]["required_ppe"]["mask"] = True
     r = client.put("/api/settings", json=s)

@@ -136,14 +136,25 @@ def test_violation_closes_when_worker_leaves():
 
 def test_two_workers_tracked_independently():
     eng = ComplianceEngine(ComplianceSettings(violation_delay=1.0))
-    dets = [person(PERSON_A, 1), item("Hardhat", HEAD_A), item("Safety Vest", TORSO_A),
-            person(PERSON_B, 2), item("Hardhat", HEAD_B), item("NO-Safety Vest", TORSO_B)]
+    dets = [person(PERSON_A, 1), item("Hardhat", HEAD_A), item("Safety Vest", TORSO_A), item("Mask", HEAD_A),
+            person(PERSON_B, 2), item("Hardhat", HEAD_B), item("NO-Safety Vest", TORSO_B), item("Mask", HEAD_B)]
     res = _frames(eng, dets, 0, 2)
     opened = [e for e in _events(res) if e.kind == "opened"]
     assert [e.violation.worker_key for e in opened] == ["t2"]
     assert opened[0].violation.missing == {PPEItem.VEST}
     states = {w.key: w.state for w in res[-1].workers}
     assert states == {"t1": WorkerState.COMPLIANT, "t2": WorkerState.VIOLATION}
+
+
+def test_mask_is_required_unless_turned_off():
+    """The site default requires a mask: a visible missing mask opens a violation."""
+    eng = ComplianceEngine(ComplianceSettings(violation_delay=0.5))
+    bare_face = [person(PERSON_A, 1), item("Hardhat", HEAD_A), item("Safety Vest", TORSO_A),
+                 item("NO-Mask", HEAD_A)]
+    opened = [e for e in _events(_frames(eng, bare_face, 0, 2)) if e.kind == "opened"]
+    assert opened and opened[0].violation.missing == {PPEItem.MASK}
+    worn = [person(PERSON_A, 1), item("Hardhat", HEAD_A), item("Safety Vest", TORSO_A), item("Mask", HEAD_A)]
+    assert not _events(_frames(ComplianceEngine(ComplianceSettings(violation_delay=0.5)), worn, 0, 2))
 
 
 def test_unrequired_items_are_ignored():
@@ -160,7 +171,7 @@ def test_strict_mode_flags_unseen_items():
     eng = ComplianceEngine(s)
     dets = [person(PERSON_A, 1), item("Hardhat", HEAD_A)]  # vest never seen
     opened = [e for e in _events(_frames(eng, dets, 0, 2)) if e.kind == "opened"]
-    assert opened and opened[0].violation.missing == {PPEItem.VEST}
+    assert opened and opened[0].violation.missing == {PPEItem.VEST, PPEItem.MASK}
     # without strict mode the same scene is "unknown", not a violation
     eng2 = ComplianceEngine(ComplianceSettings(violation_delay=1.0))
     res = _frames(eng2, dets, 0, 2)

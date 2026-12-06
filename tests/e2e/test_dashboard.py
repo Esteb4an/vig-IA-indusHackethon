@@ -59,7 +59,10 @@ class Server:
 def browser():
     with pw.sync_playwright() as p:
         try:
-            b = p.chromium.launch()
+            b = p.chromium.launch(args=[
+                "--use-fake-ui-for-media-stream",
+                "--use-fake-device-for-media-stream",
+            ])
         except Exception as e:  # pragma: no cover - browser not installed
             pytest.skip(f"chromium not available: {e}")
         yield b
@@ -109,8 +112,8 @@ def page(browser, server):
 def start_camera_and_wait_for_violation(page):
     page.goto(page.base + "/#/live")
     expect(page.locator(".cam h3")).to_have_text("Main gate")
-    page.get_by_role("button", name="Start", exact=True).click()
-    expect(page.locator("[data-cam=gate] .pill.good")).to_have_text(re.compile("Live"))
+    page.get_by_role("button", name="Iniciar", exact=True).click()
+    expect(page.locator("[data-cam=gate] .pill.good")).to_have_text(re.compile("En vivo"))
     expect(page.locator(".chip.violation").first).to_be_visible(timeout=15000)
     expect(page.locator("#feed .feed-item").first).to_contain_text("Main gate", timeout=15000)
 
@@ -133,13 +136,13 @@ def test_live_camera_and_violation_review(page):
     rows.first.locator("td").nth(3).click()
     dialog = page.locator("#dialog")
     expect(dialog).to_be_visible()
-    expect(dialog.locator("h2")).to_contain_text("Missing hard hat")
+    expect(dialog.locator("h2")).to_contain_text("Falta casco")
     dialog.locator("#note").fill("Spoke to the worker")
     dialog.locator("#ack").check()
-    dialog.get_by_role("button", name="Save").click()
+    dialog.get_by_role("button", name="Guardar").click()
     expect(dialog).to_be_hidden()
     # new violations keep arriving, so find the reviewed one by its id
-    expect(page.locator(f"#rows tr[data-id='{vid}'] .pill.good")).to_have_text(re.compile("Reviewed"))
+    expect(page.locator(f"#rows tr[data-id='{vid}'] .pill.good")).to_have_text(re.compile("Revisado"))
 
     # a dialog belongs to its page: leaving the page by its address closes it
     page.locator(f"#rows tr[data-id='{vid}'] td").nth(3).click()
@@ -156,7 +159,7 @@ def test_live_camera_and_violation_review(page):
     page.select_option("select[name=review]", "")
     page.locator("#all").check()
     expect(page.locator("#bulk")).to_be_visible()
-    page.get_by_role("button", name="Mark reviewed").click()
+    page.get_by_role("button", name="Marcar revisadas").click()
     expect(page.locator("#bulk")).to_be_hidden()
 
 
@@ -182,15 +185,15 @@ def test_zone_editor_draws_and_saves(page, server):
     page.goto(page.base + "/#/cameras/gate/zones")
     img = page.locator("#still")
     page.wait_for_function("document.getElementById('still')?.naturalWidth > 0", timeout=15000)
-    page.get_by_role("button", name="No-entry zone").click()
+    page.get_by_role("button", name="Zona restringida").click()
     box = page.locator("#svg").bounding_box()
     for fx, fy in ((0.1, 0.5), (0.6, 0.5), (0.6, 0.95), (0.1, 0.95)):
         page.mouse.click(box["x"] + box["width"] * fx, box["y"] + box["height"] * fy)
     page.keyboard.press("Enter")
     expect(page.locator(".zone-item")).to_have_count(1)
     page.locator("#z-name").fill("Excavation")
-    page.get_by_role("button", name="Save zones").click()
-    expect(page.locator(".toast")).to_contain_text("Zones saved")
+    page.get_by_role("button", name="Guardar zonas").click()
+    expect(page.locator(".toast")).to_contain_text("Zonas guardadas")
     zones = server.app.state.ctx.store.get().cameras[0].zones
     assert [(z.name, z.kind, len(z.points)) for z in zones] == [("Excavation", "restricted", 4)]
     assert img.is_visible()
@@ -199,14 +202,14 @@ def test_zone_editor_draws_and_saves(page, server):
 def test_analytics_reports_and_theme(page, server):
     start_camera_and_wait_for_violation(page)
     page.locator(".nav a[data-nav=analytics]").click()
-    expect(page.locator("#kpis .kpi").first).to_contain_text("Violations")
+    expect(page.locator("#kpis .kpi").first).to_contain_text("Infracciones")
     expect(page.locator("#c-daily svg")).to_be_visible()
     expect(page.locator("#c-heat .heat")).to_be_visible()
-    page.get_by_role("button", name="30 days").click()
+    page.get_by_role("button", name="30 días").click()
     expect(page).to_have_url(re.compile(r"days=30"))
     page.locator(".nav a[data-nav=reports]").click()
     expect(page.locator("#report h1")).to_have_text("Test Site")
-    page.get_by_role("button", name="Week").click()
+    page.get_by_role("button", name="Semana").click()
     expect(page.locator("#r-daily svg")).to_be_visible()
     before = page.evaluate("getComputedStyle(document.body).backgroundColor")
     page.locator("#theme-btn").click()
@@ -221,7 +224,7 @@ def test_analyze_image_upload(page, tmp_path):
     cv2.imwrite(str(path), img)
     page.goto(page.base + "/#/analyze")
     page.set_input_files("#file", str(path))
-    expect(page.locator("#result .notice.bad")).to_contain_text("1 worker(s) missing required PPE", timeout=20000)
+    expect(page.locator("#result .notice.bad")).to_contain_text("sin EPP requerido", timeout=20000)
     expect(page.locator("#result img")).to_be_visible()
     expect(page.locator(".job").first).to_contain_text("photo.jpg")
 
@@ -230,7 +233,7 @@ def test_settings_cameras_and_site_name(page, server):
     page.goto(page.base + "/#/settings/general")
     page.fill("input[name='general.site_name']", "North Yard")
     with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
-        page.get_by_role("button", name="Save changes").click()
+        page.get_by_role("button", name="Guardar cambios").click()
     expect(page.locator("#site-name")).to_have_text("North Yard")
     assert server.app.state.ctx.store.get().general.site_name == "North Yard"
 
@@ -238,16 +241,16 @@ def test_settings_cameras_and_site_name(page, server):
     page.locator("input[name='compliance.required_ppe.mask']").check()
     page.fill("input[name='compliance.violation_delay']", "4")
     with page.expect_response(lambda r: r.url.endswith("/api/settings") and r.request.method == "PUT"):
-        page.get_by_role("button", name="Save changes").click()
+        page.get_by_role("button", name="Guardar cambios").click()
     c = server.app.state.ctx.store.get().compliance
     assert c.required_ppe.mask and c.violation_delay == 4
 
     page.goto(page.base + "/#/settings/cameras")
-    page.get_by_role("button", name="Add camera").click()
+    page.get_by_role("button", name="Agregar cámara").click()
     page.fill("#cam-form input[name=name]", "Back Lot")
     expect(page.locator("#cam-form input[name=id]")).to_have_value("back-lot")
     page.fill("#cam-form input[name=source]", "rtsp://10.0.0.5/stream1")
-    page.locator("#cam-form").get_by_role("button", name="Add camera").click()
+    page.locator("#cam-form").get_by_role("button", name="Agregar cámara").click()
     expect(page.locator("tr[data-id=back-lot]")).to_be_visible()
     page.locator("tr[data-id=back-lot] [data-del]").click()
     page.locator("#confirm-ok").click()
@@ -267,7 +270,7 @@ def test_mobile_menu(browser, server):
     pg.locator("#menu-btn").click()
     expect(pg.locator("#sidebar")).to_be_in_viewport()
     pg.locator(".nav a[data-nav=analytics]").click()
-    expect(pg.locator("h1")).to_have_text("Analytics")
+    expect(pg.locator("h1")).to_have_text("Analíticas")
     expect(pg.locator("#sidebar")).not_to_be_in_viewport()
     ctx.close()
 
@@ -279,12 +282,37 @@ def test_login_flow(browser, tmp_path):
         pg.goto(s.url + "/#/violations")
         expect(pg).to_have_url(re.compile(r"/login"))
         pg.fill("#password", "wrong password")
-        pg.get_by_role("button", name="Sign in").click()
+        pg.get_by_role("button", name="Entrar").click()
         expect(pg.locator("#error")).to_contain_text("Wrong password")
         pg.fill("#password", PASSWORD)
-        pg.get_by_role("button", name="Sign in").click()
-        expect(pg.locator("h1")).to_have_text("Live")
+        pg.get_by_role("button", name="Entrar").click()
+        expect(pg.locator("h1")).to_have_text("En vivo")
         expect(pg.locator("#logout-btn")).to_be_visible()
         pg.locator("#logout-btn").click()
         expect(pg).to_have_url(re.compile(r"/login"))
         ctx.close()
+
+
+def test_phone_page_joins_as_a_camera(browser, server):
+    """The /conectar page, opened like a phone on localhost, publishes its camera to the panel."""
+    import json
+    import urllib.request
+
+    from ppe_guard.remote import pairing_key
+
+    key = pairing_key(server.app.state.ctx.data_dir)
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    problems: list[str] = []
+    page.on("pageerror", lambda e: problems.append(f"page error: {e}"))
+    page.goto(f"{server.url}/conectar?k={key}")
+    expect(page.get_by_role("heading", name="Conectar esta cámara")).to_be_visible()
+    page.get_by_role("button", name="Probar sonido").click()
+    page.get_by_role("button", name="Conectar cámara").click()
+    expect(page.locator("#status-text")).to_contain_text("Transmitiendo", timeout=15000)
+    cams = json.load(urllib.request.urlopen(server.url + "/api/cameras"))
+    assert any(str(c.get("source", "")).startswith("push:") for c in cams)
+    page.get_by_role("button", name="Desconectar").click()
+    expect(page.locator("#status-text")).to_have_text("Desconectado")
+    ctx.close()
+    assert not problems, "\n".join(problems)
