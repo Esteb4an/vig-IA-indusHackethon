@@ -109,31 +109,56 @@
   const SOUNDS = { helmet: "/static/sounds/sin_casco.mp3", vest: "/static/sounds/sin_chaleco.mp3",
                    mask: "/static/sounds/sin_barbijo.mp3", complete: "/static/sounds/sin_epp_completo.mp3" };
   const ITEM = { helmet: "casco", vest: "chaleco", mask: "barbijo" };
-  const players = {}, lastPlayed = {}, queue = [];
+  const lastPlayed = {}, queue = [], raw = {};
   const COOLDOWN = 15000;
-  let playing = false, unlocked = false;
+  let playing = false, audioCtx = null;
+  const buffers = {};
   const voiceKey = "vigia-remote-voice";
   $("voice").checked = localStorage.getItem(voiceKey) !== "off";
   $("voice").addEventListener("change", () => localStorage.setItem(voiceKey, $("voice").checked ? "on" : "off"));
 
-  // Phones only play sound after a tap: "unlock" every audio during the Conectar/Probar tap.
+  // Phones only play sound after a tap, and a muted play does not count. Resume an AudioContext
+  // inside the tap and keep using it for every later alert.
+  for (const [k, src] of Object.entries(SOUNDS)) {
+    fetch(src).then((r) => r.arrayBuffer()).then((b) => { raw[k] = b; }).catch(() => {});
+  }
+  function context() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
   function unlockAudio() {
-    if (unlocked) return;
-    for (const [k, src] of Object.entries(SOUNDS)) {
-      const a = new Audio(src); a.preload = "auto"; players[k] = a;
-      a.muted = true;
-      a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+    const c = context();
+    if (c.state === "suspended") c.resume();
+    const silence = c.createBuffer(1, 1, 22050);
+    const node = c.createBufferSource();
+    node.buffer = silence;
+    node.connect(c.destination);
+    try { node.start(0); } catch {}
+    for (const [k, bytes] of Object.entries(raw)) {
+      if (!buffers[k] && bytes) c.decodeAudioData(bytes.slice(0)).then((b) => { buffers[k] = b; }).catch(() => {});
     }
-    unlocked = true;
   }
   function playNext() {
     if (playing || !queue.length) return;
-    const a = players[queue.shift()];
-    if (!a) return playNext();
+    const key = queue.shift();
+    const buf = buffers[key];
+    const c = audioCtx;
+    if (!buf || !c || c.state !== "running") { playNext(); return; }
     playing = true;
-    a.currentTime = 0;
-    a.onended = a.onerror = () => { playing = false; playNext(); };
-    a.play().catch(() => { playing = false; playNext(); });
+    const node = c.createBufferSource();
+    node.buffer = buf;
+    node.connect(c.destination);
+    node.onended = () => { playing = false; playNext(); };
+    try { node.start(0); } catch { playing = false; playNext(); }
+  }
+  // If the file is not decoded yet, play it with an <audio> element in this same tap.
+  function playNow(key) {
+    unlockAudio();
+    if (buffers[key] && audioCtx && audioCtx.state === "running") { queue.push(key); playNext(); return; }
+    const a = new Audio(SOUNDS[key]);
+    a.play().then(() => {
+      a.onended = () => { if (raw[key] && audioCtx) audioCtx.decodeAudioData(raw[key].slice(0)).then((b) => { buffers[key] = b; }).catch(() => {}); };
+    }).catch(() => {});
   }
   function soundFor(missing) {
     if (!missing?.length) return null;
@@ -149,17 +174,20 @@
     $("alarm").textContent = text; $("alarm").hidden = false;
     clearTimeout(onAlert.t); onAlert.t = setTimeout(() => { $("alarm").hidden = true; }, 8000);
     navigator.vibrate?.([300, 150, 300]);
-    const key = soundFor(al.missing);
-    if (!key || !$("voice").checked) return;
+    const sound = soundFor(al.missing);
+    if (!sound || !$("voice").checked) return;
     const now = Date.now();
-    if (lastPlayed[key] && now - lastPlayed[key] < COOLDOWN) return;
-    lastPlayed[key] = now;
-    queue.push(key); playNext();
+    if (lastPlayed[sound] && now - lastPlayed[sound] < COOLDOWN) return;
+    lastPlayed[sound] = now;
+    let tries = 0;
+    const kick = () => {
+      if (buffers[sound]) { queue.push(sound); playNext(); return; }
+      if (++tries < 15) setTimeout(kick, 200);
+    };
+    kick();
   }
-  $("test-sound").addEventListener("click", () => {
-    unlockAudio();
-    setTimeout(() => { queue.push("helmet"); playNext(); }, 150);
-  });
+  $("test-sound").addEventListener("click", () => playNow("helmet"));
+  document.addEventListener("pointerdown", unlockAudio, { once: true });
 
   function status(text, kind = "") {
     $("status").className = "status " + kind;
