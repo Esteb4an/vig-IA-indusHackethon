@@ -51,7 +51,11 @@ def cmd_serve(a: argparse.Namespace) -> None:
 
     from ppe_guard.remote import ensure_certificate, lan_ips
 
-    cert, key = ensure_certificate(app.state.ctx.data_dir)
+    try:
+        cert, key = ensure_certificate(app.state.ctx.data_dir)
+    except ImportError:
+        sys.exit("error: --https needs the 'cryptography' package: pip install segno cryptography "
+                 "(or pip install -e .)")
     app.state.https_port = a.https_port
     print(f"Phones and laptops (camera): https://{local}:{a.https_port}")
     if a.host in ("0.0.0.0", "::"):

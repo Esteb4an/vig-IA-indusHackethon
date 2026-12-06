@@ -82,7 +82,11 @@ async def push_frame(camera_id: str, request: Request, c: Ctx, k: str | None = N
 @router.get("/api/cameras-remote/link")
 def link(request: Request, c: Ctx):
     """The address and QR code that phones and laptops scan to join (admin only)."""
-    import segno
+    try:
+        import segno
+    except ImportError:
+        raise HTTPException(503, "falta una dependencia: ejecuta  pip install segno cryptography  "
+                                 "(o pip install -e .) y reinicia el servidor") from None
 
     https_port = getattr(request.app.state, "https_port", None)  # set by `serve --https`
     if https_port:  # the dashboard may be on http: phones always get the HTTPS port
