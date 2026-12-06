@@ -96,7 +96,7 @@ export async function mount(main, [openId], query) {
 
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Monitor</div><h1>Violaciones</h1><p>Todas las violaciones de EPP y zonas restringidas, con capturas y clips. Revísalas para mantener un registro.</p></div>
+      <div><div class="eyebrow">Monitor</div><h1>Infracciones</h1><p>Todas las infracciones de EPP y zonas restringidas, con capturas y clips. Revísalas para mantener un registro.</p></div>
       <div class="actions"><a class="btn" id="export" href="#">${icon("download", "ic-sm")}Exportar CSV</a></div>
     </div>
     <section class="card">
@@ -157,9 +157,9 @@ export async function mount(main, [openId], query) {
         <td>${fmtTime(v.started_at, { full: true })}</td>
         <td class="num">${fmtDuration(v.duration)}</td>
         <td>${statusPill(v)}</td>
-      </tr>`)}` : html`<tr><td colspan="8"><div class="empty">${icon("check")}<h3>No violations</h3><p>Nothing matches these filters.</p></div></td></tr>`);
+      </tr>`)}` : html`<tr><td colspan="8"><div class="empty">${icon("check")}<h3>Sin infracciones</h3><p>Nada coincide con estos filtros.</p></div></td></tr>`);
     const from = data.total ? f.page * PAGE + 1 : 0;
-    $("#count", main).textContent = `${from}–${f.page * PAGE + items.length} of ${data.total.toLocaleString()}`;
+    $("#count", main).textContent = `${from}–${f.page * PAGE + items.length} de ${data.total.toLocaleString()}`;
     $("#prev", main).disabled = f.page === 0;
     $("#next", main).disabled = (f.page + 1) * PAGE >= data.total;
     $("#export", main).href = `/api/violations/export.csv?${params(true)}`;
