@@ -22,7 +22,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 class RequiredPPE(BaseModel):
     helmet: bool = Field(True, description="Hard hat required.")
     vest: bool = Field(True, description="High-visibility safety vest required.")
-    mask: bool = Field(False, description="Face mask required.")
+    mask: bool = Field(True, description="Face mask required.")
 
 
 class ComplianceSettings(BaseModel):
@@ -52,15 +52,15 @@ class ComplianceSettings(BaseModel):
 class DetectionSettings(BaseModel):
     weights: str = Field("auto", description="Path, model alias (see `ppe-guard weights list`) or 'auto'.")
     confidence: float = Field(
-        0.40, ge=0.01, le=1, description="Minimum detection confidence. Lower finds more, with more false alarms."
+        0.50, ge=0.01, le=1, description="Minimum detection confidence. Lower finds more, with more false alarms."
     )
     iou: float = Field(0.50, ge=0.05, le=1, description="NMS overlap threshold (ignored by NMS-free models).")
-    imgsz: int = Field(640, ge=160, le=1920, description="Inference image size in pixels.")
+    imgsz: int = Field(320, ge=160, le=1920, description="Inference image size in pixels.")
     device: str | None = Field(None, description="'cpu', '0', 'cuda:0', 'mps'... null = GPU if available.")
     tracker: Literal["bytetrack.yaml", "botsort.yaml"] = Field(
         "bytetrack.yaml", description="Multi-object tracker that keeps worker IDs across frames."
     )
-    max_fps: float = Field(15.0, ge=1, le=120, description="Upper bound on processed frames per second.")
+    max_fps: float = Field(10.0, ge=1, le=120, description="Upper bound on processed frames per second.")
 
 
 class AlertSettings(BaseModel):
@@ -199,14 +199,14 @@ class CameraConfig(BaseModel):
 
 
 class GeneralSettings(BaseModel):
-    site_name: Text = Field("My site", min_length=1, max_length=80,
+    site_name: Text = Field("Vig.IA Industrias", min_length=1, max_length=80,
                            description="Shown in the dashboard, reports and alerts.")
 
 
 class RecordingSettings(BaseModel):
     clips: bool = Field(True, description="Save a short video clip with every violation.")
-    pre_seconds: float = Field(4.0, ge=0, le=30, description="Seconds of video kept from before a violation.")
-    max_seconds: float = Field(20.0, ge=2, le=120, description="Longest clip, including the pre-roll.")
+    pre_seconds: float = Field(2.0, ge=0, le=30, description="Seconds of video kept from before a violation.")
+    max_seconds: float = Field(5.0, ge=2, le=120, description="Longest clip, including the pre-roll.")
     fps: float = Field(8.0, ge=1, le=30, description="Frame rate of saved clips.")
     max_width: int = Field(800, ge=320, le=1920, description="Clips are scaled down to this width.")
 

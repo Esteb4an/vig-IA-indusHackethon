@@ -24,8 +24,12 @@ function jobRow(j, selected) {
 }
 
 function itemsCell(w) {
-  const mark = { worn: html`<span class="pill good">worn</span>`, missing: html`<span class="pill bad">missing</span>`, unknown: html`<span class="muted">not visible</span>` };
-  return html`${w.required.map((i) => html`<div class="row" style="gap:6px">${ITEM_LABEL[i]} ${mark[w.items[i]]}</div>`)}`;
+  const mark = {
+    worn:    html`<span class="pill good">✓ OK</span>`,
+    missing: html`<span class="pill bad">✗ Falta</span>`,
+    unknown: html`<span class="muted small">No visible</span>`
+  };
+  return html`${w.required.map((i) => html`<div class="row" style="gap:6px;margin:2px 0">${ITEM_LABEL[i]} ${mark[w.items[i]]}</div>`)}`;
 }
 
 function imageResult(j) {
@@ -62,58 +66,106 @@ function videoResult(j) {
       </div>
       ${r.playable
         ? html`<div class="media-main"><video id="player" src="/analysis/${j.id}/${r.video}" controls playsinline preload="metadata"></video></div>`
-        : html`<div class="notice">This OpenCV build cannot write a browser-playable video. Download the result to watch it.</div>`}
+        : html`<div class="notice warn">${icon("alert")} Este build de OpenCV no puede generar video reproducible en el navegador. Descárgalo para verlo.</div>`}
       <div>
-        <div class="timeline" id="timeline" title="Violations over the video">
-          ${r.violations.map((v) => html`<span class="seg ${v.kind === "zone" ? "zone" : ""}" data-t="${v.start}" style="left:${(v.start / dur) * 100}%;width:${(((v.end ?? r.duration) - v.start) / dur) * 100}%" title="${v.kind === "zone" ? `In ${v.zone}` : `Missing ${v.missing.map((m) => ITEM_LABEL[m]).join(", ")}`} at ${fmtDuration(v.start)}"></span>`)}
+        <div class="timeline" id="timeline" title="Infracciones en el video">
+          ${r.violations.map((v) => html`<span class="seg ${v.kind === "zone" ? "zone" : ""}" data-t="${v.start}" style="left:${(v.start / dur) * 100}%;width:${(((v.end ?? r.duration) - v.start) / dur) * 100}%" title="${v.kind === "zone" ? `En zona ${v.zone}` : `Falta ${v.missing.map((m) => ITEM_LABEL[m]).join(", ")}`} en ${fmtDuration(v.start)}"></span>`)}
           <span class="head" id="head" style="left:0"></span>
         </div>
-        <div class="row small muted"><span>0:00</span><span class="spacer"></span><span>${fmtDuration(r.duration)}</span></div>
+        <div class="row small muted" style="margin-top:4px"><span>0:00</span><span class="spacer"></span><span>${fmtDuration(r.duration)}</span></div>
       </div>
-      <section class="card"><div class="card-head"><h2>${icon("film")}Violaciones en este video</h2></div>
-        ${r.violations.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>En</th><th>Captura</th><th>Trabajador</th><th>Qué</th><th class="num">Duración</th></tr></thead>
+      <section class="card"><div class="card-head"><h2>${icon("film")}Infracciones detectadas</h2><span class="muted small">${r.violations.length} en total</span></div>
+        ${r.violations.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Momento</th><th>Captura</th><th>Trabajador</th><th>Qué falta</th><th class="num">Duración</th></tr></thead>
           <tbody>${r.violations.map((v) => html`<tr class="clickable" data-t="${v.start}">
             <td class="mono">${fmtDuration(v.start)}</td>
             <td>${v.snapshot ? html`<img class="thumb" src="/analysis/${j.id}/${v.snapshot}" alt="" loading="lazy">` : ""}</td>
             <td>${workerName(v.worker)}</td>
-            <td>${v.kind === "zone" ? html`<span class="pill warn">En ${v.zone}</span>` : v.missing.map((m) => html`<span class="pill bad">${ITEM_LABEL[m]}</span> `)}</td>
+            <td>${v.kind === "zone" ? html`<span class="pill warn">Zona: ${v.zone}</span>` : v.missing.map((m) => html`<span class="pill bad">${ITEM_LABEL[m]}</span> `)}</td>
             <td class="num">${v.end === null ? "hasta el final" : fmtDuration(v.end - v.start)}</td></tr>`)}</tbody></table></div>`
-          : html`<div class="empty small">${icon("check")}<h3>Sin violaciones</h3></div>`}
+          : html`<div class="empty small">${icon("check")}<h3>Sin infracciones</h3><p>No se detectaron infracciones de EPP en este video.</p></div>`}
       </section>
-      ${r.video ? html`<div class="row"><a class="btn" href="/analysis/${j.id}/${r.video}?download=1">${icon("download", "ic-sm")}Descargar video anotado</a></div>` : ""}
+      ${r.video ? html`<div class="row" style="margin-top:8px"><a class="btn primary" href="/analysis/${j.id}/${r.video}?download=1">${icon("download", "ic-sm")}Descargar video anotado</a></div>` : ""}
     </div>`;
 }
 
 export async function mount(main, [openId]) {
   let jobs = await api("/api/analyze/jobs");
   let current = openId || jobs[0]?.id || null;
+
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Herramientas</div><h1>Analizar</h1><p>Verifica una foto o video. Los resultados usan el mismo modelo y reglas de EPP que las cámaras.</p></div>
-    </div>
-    <div class="analyze-layout">
-      <div class="stack">
-        <label class="drop" id="drop">
-          ${icon("cloud")}
-          <h3>Suelta una foto o video aquí</h3>
-          <p class="muted small">o haz clic para elegir un archivo · JPG, PNG, MP4, MOV, AVI, MKV, WEBM…</p>
-          <input type="file" id="file" accept="${ACCEPT}" multiple hidden>
-        </label>
-        <div class="jobs" id="jobs"></div>
+      <div>
+        <div class="eyebrow">Herramientas</div>
+        <h1>Analizar archivo</h1>
+        <p class="text-2">Sube una foto o video para verificar el EPP con el mismo modelo que las cámaras.</p>
       </div>
-      <div id="result"></div>
+    </div>
+
+    <div class="analyze-layout2">
+
+      <!-- Panel izquierdo: zona de subida + historial -->
+      <div class="analyze-left">
+
+        <!-- Zona de drop mejorada -->
+        <label class="drop2" id="drop">
+          <input type="file" id="file" accept="${ACCEPT}" multiple hidden>
+          <div class="drop2-icon">${icon("cloud")}</div>
+          <div class="drop2-text">
+            <strong>Arrastra aquí tu foto o video</strong>
+            <span>o haz clic para seleccionar</span>
+          </div>
+          <div class="drop2-formats">JPG · PNG · MP4 · MOV · AVI · MKV · WEBM</div>
+        </label>
+
+        <!-- Historial de trabajos -->
+        <div class="analyze-history">
+          <div class="analyze-history-head">
+            <span class="section-title">${icon("clock")} Historial</span>
+          </div>
+          <div class="jobs" id="jobs"></div>
+        </div>
+
+      </div>
+
+      <!-- Panel derecho: resultado -->
+      <div class="analyze-right" id="result"></div>
+
     </div>`);
 
   const drawJobs = () => {
-    render($("#jobs", main), jobs.length ? html`${jobs.map((j) => jobRow(j, j.id === current))}` : html`<p class="muted small">Nada analizado aún.</p>`);
+    render($("#jobs", main), jobs.length
+      ? html`${jobs.map((j) => jobRow(j, j.id === current))}`
+      : html`<div class="analyze-empty-jobs"><p class="muted small">Sin análisis previos</p></div>`);
   };
+
   const drawResult = () => {
     const j = jobs.find((x) => x.id === current);
     const el = $("#result", main);
-    if (!j) { render(el, html`<div class="card empty">${icon("upload")}<h3>Sube algo para analizar</h3><p>Las fotos se verifican en uno o dos segundos. Los videos se procesan en segundo plano; puedes salir de esta página.</p></div>`); return; }
-    const head = html`<div class="row" style="margin-bottom:12px"><h2 style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${j.filename}</h2>
-      ${["running", "queued"].includes(j.status) ? html`<button class="btn sm" id="cancel">Cancelar</button>` : ""}
-      <button class="btn sm danger" id="delete">${icon("trash", "ic-sm")}Eliminar</button></div>`;
+    if (!j) {
+      render(el, html`
+        <div class="analyze-placeholder">
+          <div class="analyze-placeholder-icon">${icon("scan")}</div>
+          <h3>Listo para analizar</h3>
+          <p class="text-2">Sube una foto para verificar el EPP de forma instantánea, o un video para ver las infracciones frame a frame.</p>
+          <ul class="analyze-tips">
+            <li>${icon("image", "ic-sm")} <span>Fotos: resultado en 1-2 segundos</span></li>
+            <li>${icon("film", "ic-sm")} <span>Videos: procesamiento en segundo plano</span></li>
+            <li>${icon("check", "ic-sm")} <span>Usa el mismo modelo que las cámaras en vivo</span></li>
+          </ul>
+        </div>`);
+      return;
+    }
+    const head = html`
+      <div class="analyze-result-head">
+        <div class="analyze-result-title">
+          ${icon(j.kind === "image" ? "image" : "film")}
+          <h2>${j.filename}</h2>
+        </div>
+        <div class="analyze-result-actions">
+          ${["running", "queued"].includes(j.status) ? html`<button class="btn sm" id="cancel">Cancelar</button>` : ""}
+          <button class="btn sm danger" id="delete">${icon("trash", "ic-sm")}Eliminar</button>
+        </div>
+      </div>`;
     let body;
     if (j.status === "done") body = j.kind === "image" ? imageResult(j) : videoResult(j);
     else if (j.status === "failed") body = html`<div class="notice bad">${j.error || "Error al procesar"}</div>`;

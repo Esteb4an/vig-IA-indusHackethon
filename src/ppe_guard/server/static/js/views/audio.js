@@ -1,13 +1,13 @@
-// Audio monitoring view: microphone list, start/stop workers, live RMS meter, event log.
+// Monitor de audio: micrófonos, detector de gritos y explosiones, barra RMS y log de eventos.
 import { $, $$, api, errorToast, html, icon, raw, render, fmtTime, toast, confirmDialog } from "../util.js";
 import { bus } from "../store.js";
 
 // ---- helpers -------------------------------------------------------------------------
 
 function kindBadge(kind) {
-  if (kind === "scream")    return html`<span class="pill bad">🗣 Scream</span>`;
-  if (kind === "explosion") return html`<span class="pill bad">💥 Explosion</span>`;
-  return html`<span class="pill warn">🔊 Loud noise</span>`;
+  if (kind === "scream")    return html`<span class="pill bad">🗣 Grito</span>`;
+  if (kind === "explosion") return html`<span class="pill bad">💥 Explosión</span>`;
+  return html`<span class="pill warn">🔊 Ruido fuerte</span>`;
 }
 
 function statusDot(status) {
@@ -18,10 +18,11 @@ function statusDot(status) {
 function rmsBar(rms, threshold) {
   const pct = Math.min(100, (rms / Math.max(threshold, 0.01)) * 100);
   const danger = rms >= threshold;
-  return raw(`
-    <div class="rms-bar-wrap" title="RMS: ${rms.toFixed(4)} / threshold: ${threshold.toFixed(2)}">
-      <div class="rms-bar ${danger ? "danger" : ""}" style="width:${pct.toFixed(1)}%"></div>
-    </div>`);
+  const color = danger ? "var(--bad)" : pct > 60 ? "var(--warn)" : "var(--good)";
+  return raw(`<div class="audio-rms-bar-wrap" title="RMS actual: ${rms.toFixed(4)} / umbral: ${threshold.toFixed(2)}">
+    <div class="audio-rms-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>
+    <span class="audio-rms-threshold" style="left:100%"></span>
+  </div>`);
 }
 
 // ---- main view -----------------------------------------------------------------------
@@ -29,9 +30,6 @@ function rmsBar(rms, threshold) {
 export async function mount(el) {
   let workers = [];
   let devices = [];
-  let selectedDevice = null;
-
-  // ---- fetch data ------------------------------------------------------------------
 
   async function loadAll() {
     [workers, devices] = await Promise.all([
@@ -42,122 +40,168 @@ export async function mount(el) {
     bindEvents();
   }
 
-  // ---- render ----------------------------------------------------------------------
-
   function buildPage() {
     const runningIds = new Set(workers.filter(w => w.status === "running").map(w => w.device_id));
-    const deviceOptions = devices.length
-      ? devices.filter(d => !d.error).map(d =>
-          html`<option value="${d.id}" ${runningIds.has(d.id) ? raw('disabled') : ""}>${d.name} (id: ${d.id})</option>`)
-      : [html`<option disabled>No microphones found</option>`];
+    const hasError = devices.some(d => d.error);
+    const cleanDevices = devices.filter(d => !d.error);
 
-    const errorDevice = devices.find(d => d.error);
+    const deviceOptions = cleanDevices.length
+      ? cleanDevices.map(d =>
+          html`<option value="${d.id}" ${runningIds.has(d.id) ? raw("disabled") : ""}>${d.name}</option>`)
+      : [html`<option disabled>Sin micrófonos disponibles</option>`];
 
     return html`
       <div class="page-head">
-        <h1>${icon("radio")} Audio Monitor</h1>
-        <p class="text-2">Detects screams and explosions from a microphone in real time.</p>
+        <div>
+          <div class="eyebrow">Sistema</div>
+          <h1>${icon("mic")} Monitor de audio</h1>
+          <p class="text-2">Detecta gritos y explosiones desde un micrófono en tiempo real.</p>
+        </div>
       </div>
 
-      ${errorDevice ? html`
-        <div class="card warn-banner">
-          ${icon("alert")} sounddevice not installed.
-          Run <code>pip install sounddevice</code> in your virtual environment and restart the server.
+      ${hasError ? html`
+        <div class="notice warn" style="margin-bottom:16px">
+          ${icon("alert")} <span><b>sounddevice no está instalado.</b> Ejecuta <code>pip install sounddevice</code> y reinicia el servidor.</span>
         </div>` : ""}
 
-      <!-- Add microphone -->
-      <section class="card" id="add-card">
-        <h2 class="card-title">${icon("plus")} Start microphone monitor</h2>
-        <form id="add-form" class="form-grid">
-          <label class="field">
-            <span>Microphone device</span>
-            <select name="device_id" id="device-select">
-              <option value="" disabled selected>— select a device —</option>
-              ${deviceOptions}
-            </select>
-          </label>
-          <label class="field">
-            <span>Volume threshold <span class="text-2">(0 – 1, default 0.25)</span></span>
-            <input type="number" name="volume_threshold" value="0.25" min="0.01" max="1" step="0.01">
-          </label>
-          <label class="field">
-            <span>Confirm duration (s) <span class="text-2">seconds loud before triggering</span></span>
-            <input type="number" name="confirm_seconds" value="0.3" min="0.1" max="5" step="0.1">
-          </label>
-          <label class="field">
-            <span>Alert cooldown (s) <span class="text-2">min seconds between alerts</span></span>
-            <input type="number" name="cooldown" value="10" min="1" max="300" step="1">
-          </label>
-          <label class="field yamnet-field">
-            <span>Clasificación inteligente YAMNet</span>
-            <div class="yamnet-toggle">
-              <label class="toggle-switch">
-                <input type="checkbox" name="use_yamnet" id="use_yamnet">
-                <span class="toggle-slider"></span>
-              </label>
-              <span class="text-2 small">Distingue gritos, explosiones, disparos y más (requiere TensorFlow)</span>
-            </div>
-          </label>
-          <div class="field-row">
-            <button class="btn primary" type="submit">${icon("play")} Start listening</button>
-          </div>
-        </form>
-      </section>
+      <div class="audio-layout">
 
-      <!-- Active workers -->
-      <section id="workers-section">
-        ${workers.length === 0
-          ? html`<div class="empty"><p>No active audio monitors. Add one above.</p></div>`
-          : html`<h2 class="section-title">${icon("activity")} Active monitors</h2>
-                 <div class="worker-list" id="worker-list">
-                   ${workers.map(workerCard)}
-                 </div>`}
-      </section>
-    `;
+        <!-- Panel izquierdo: configuración -->
+        <div class="audio-config-panel">
+          <section class="card">
+            <div class="card-head">
+              <h2>${icon("plus")} Nuevo monitor</h2>
+            </div>
+            <div class="card-pad">
+              <form id="add-form" class="audio-form">
+
+                <label class="field">
+                  <span>Micrófono</span>
+                  <select name="device_id" id="device-select">
+                    <option value="" disabled selected>— selecciona un micrófono —</option>
+                    ${deviceOptions}
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Umbral de volumen</span>
+                  <input type="number" name="volume_threshold" value="0.10" min="0.01" max="1" step="0.01">
+                  <span class="hint">Sensibilidad (0.01 = máxima · 1.0 = mínima)</span>
+                </label>
+
+                <label class="field">
+                  <span>Duración de confirmación (s)</span>
+                  <input type="number" name="confirm_seconds" value="0.2" min="0.1" max="5" step="0.1">
+                  <span class="hint">Segundos seguidos de ruido antes de generar alerta</span>
+                </label>
+
+                <label class="field">
+                  <span>Cooldown entre alertas (s)</span>
+                  <input type="number" name="cooldown" value="15" min="1" max="300" step="1">
+                  <span class="hint">Tiempo mínimo entre dos alertas del mismo micrófono</span>
+                </label>
+
+                <label class="field yamnet-field">
+                  <span>Clasificación inteligente YAMNet</span>
+                  <div class="yamnet-toggle">
+                    <label class="toggle-switch">
+                      <input type="checkbox" name="use_yamnet" id="use_yamnet">
+                      <span class="toggle-slider"></span>
+                    </label>
+                    <span class="text-2 small">Distingue gritos, explosiones y disparos (requiere TensorFlow)</span>
+                  </div>
+                </label>
+
+                <button class="btn primary" type="submit" style="width:100%">
+                  ${icon("play")} Iniciar escucha
+                </button>
+
+              </form>
+            </div>
+          </section>
+        </div>
+
+        <!-- Panel derecho: monitores activos -->
+        <div class="audio-monitors-panel">
+          ${workers.length === 0
+            ? html`
+              <div class="audio-empty-state card">
+                <div class="audio-empty-icon">${icon("mic")}</div>
+                <h3>Sin monitores activos</h3>
+                <p class="text-2">Configura y activa un micrófono desde el panel izquierdo.</p>
+              </div>`
+            : html`${workers.map(workerCard)}`}
+        </div>
+
+      </div>`;
   }
 
   function workerCard(w) {
+    const yamnetLabel = w.use_yamnet ? "🧠 YAMNet activo" : "📊 Solo volumen";
+    const yamnetClass = w.use_yamnet ? "good" : "muted";
+    const statusLabel = w.status === "running" ? "Escuchando" : w.status === "error" ? "Error" : w.status;
+    const statusClass = w.status === "running" ? "good" : w.status === "error" ? "bad" : "";
+
     return html`
-      <div class="card worker-card" data-device="${w.device_id}">
-        <div class="worker-head">
-          <span class="worker-name">${statusDot(w.status)} ${icon("radio")} ${w.device_name}</span>
-          <span class="pill ${w.status === "running" ? "good" : w.status === "error" ? "bad" : ""}">
-            ${w.status}
-          </span>
-          <span class="pill ${w.use_yamnet ? "good" : "muted"}" title="${w.use_yamnet ? "YAMNet activo — diferencia gritos, explosiones, disparos" : "Solo volumen — sin clasificación"}">
-            ${w.use_yamnet ? "🧠 YAMNet ON" : "📊 Solo volumen"}
-          </span>
-          <button class="btn danger sm" data-stop="${w.device_id}" title="Stop and remove">${icon("stop")} Stop</button>
-        </div>
-        ${w.error ? html`<p class="text-bad small">${icon("alert")} ${w.error}</p>` : ""}
-        <div class="rms-wrap" id="rms-${w.device_id}">
-          ${raw(rmsBar(w.rms ?? 0, w.volume_threshold).__raw)}
-          <span class="rms-label mono">RMS: <span id="rms-val-${w.device_id}">${(w.rms ?? 0).toFixed(4)}</span></span>
-        </div>
-        <div class="event-log" id="log-${w.device_id}">
-          <h3 class="log-title">${icon("bell")} Recent events</h3>
-          <div id="log-entries-${w.device_id}" class="log-entries">
-            <span class="text-2 small">Listening… events will appear here.</span>
+      <div class="card audio-worker-card" data-device="${w.device_id}">
+
+        <!-- Cabecera del monitor -->
+        <div class="audio-worker-header">
+          <div class="audio-worker-title">
+            ${statusDot(w.status)}
+            <span class="audio-worker-name">${icon("mic")} ${w.device_name}</span>
+          </div>
+          <div class="audio-worker-badges">
+            <span class="pill ${statusClass}">${statusLabel}</span>
+            <span class="pill ${yamnetClass}">${yamnetLabel}</span>
+            <button class="btn sm danger" data-stop="${w.device_id}" title="Detener y eliminar">
+              ${icon("stop")} Detener
+            </button>
           </div>
         </div>
+
+        ${w.error ? html`<div class="notice bad" style="margin:8px 0">${icon("alert")} ${w.error}</div>` : ""}
+
+        <!-- Barra de nivel de volumen en tiempo real -->
+        <div class="audio-level-wrap" id="rms-${w.device_id}">
+          <div class="audio-level-labels">
+            <span class="text-2 small">Nivel de sonido</span>
+            <span class="rms-label mono" id="rms-val-${w.device_id}">${(w.rms ?? 0).toFixed(4)}</span>
+          </div>
+          ${raw(rmsBar(w.rms ?? 0, w.volume_threshold).__raw)}
+          <div class="audio-level-scale">
+            <span>Silencio</span>
+            <span style="margin-left:auto">Umbral: ${w.volume_threshold}</span>
+          </div>
+        </div>
+
+        <!-- Log de eventos -->
+        <div class="audio-events-section">
+          <div class="audio-events-header">
+            ${icon("bell")} <span>Eventos detectados</span>
+          </div>
+          <div id="log-entries-${w.device_id}" class="audio-events-list">
+            <div class="audio-events-empty text-2 small">Escuchando… los eventos aparecerán aquí.</div>
+          </div>
+        </div>
+
       </div>`;
   }
 
   function appendEvent(deviceId, ev) {
     const container = $(`#log-entries-${deviceId}`, el);
     if (!container) return;
-    // Clear placeholder text on first real event
-    if (container.querySelector(".text-2")) container.innerHTML = "";
+    const empty = container.querySelector(".audio-events-empty");
+    if (empty) empty.remove();
     const row = document.createElement("div");
-    row.className = "log-row new";
+    row.className = "audio-event-row new";
     row.innerHTML = html`
-      <span class="log-time">${fmtTime(ev.started_at)}</span>
+      <span class="audio-event-time">${fmtTime(ev.started_at)}</span>
       ${kindBadge(ev.kind)}
-      <span class="log-label">${ev.label}</span>
-      <span class="text-2 small mono">conf: ${(ev.confidence * 100).toFixed(0)}%  rms: ${ev.rms.toFixed(3)}</span>
+      <span class="audio-event-label">${ev.label}</span>
+      <span class="audio-event-meta mono">${(ev.confidence * 100).toFixed(0)}% · ${ev.rms.toFixed(3)}</span>
     `.__raw;
     container.prepend(row);
-    // Keep max 30 rows
     while (container.children.length > 30) container.lastElementChild.remove();
     setTimeout(() => row.classList.remove("new"), 400);
   }
@@ -167,32 +211,31 @@ export async function mount(el) {
     const wrapEl = $(`#rms-${deviceId}`, el);
     if (!valEl || !wrapEl) return;
     valEl.textContent = rms.toFixed(4);
-    const bar = wrapEl.querySelector(".rms-bar");
-    if (!bar) return;
+    const fill = wrapEl.querySelector(".audio-rms-fill");
+    if (!fill) return;
     const pct = Math.min(100, (rms / Math.max(threshold, 0.01)) * 100);
-    bar.style.width = `${pct.toFixed(1)}%`;
-    bar.classList.toggle("danger", rms >= threshold);
+    fill.style.width = `${pct.toFixed(1)}%`;
+    const danger = rms >= threshold;
+    fill.style.background = danger ? "var(--bad)" : pct > 60 ? "var(--warn)" : "var(--good)";
   }
 
-  // ---- events ----------------------------------------------------------------------
+  // ---- eventos de formulario -------------------------------------------------------
 
   function bindEvents() {
-    // Restore toggle state from active worker if any
     const activeWorker = workers.find(w => w.status === "running");
     if (activeWorker) {
       const toggle = $("#use_yamnet", el);
       if (toggle) toggle.checked = activeWorker.use_yamnet;
     }
 
-    // Form submit — start new worker
     const form = $("#add-form", el);
     if (form) {
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const data = new FormData(form);
         const deviceId = parseInt(data.get("device_id"), 10);
-        if (isNaN(deviceId)) { toast("Select a device first", "bad"); return; }
-        const devName = devices.find(d => d.id === deviceId)?.name ?? `Device ${deviceId}`;
+        if (isNaN(deviceId)) { toast("Selecciona un micrófono primero", "bad"); return; }
+        const devName = devices.find(d => d.id === deviceId)?.name ?? `Dispositivo ${deviceId}`;
         try {
           await api("/api/audio", {
             method: "POST",
@@ -205,42 +248,39 @@ export async function mount(el) {
               use_yamnet: form.querySelector("#use_yamnet").checked,
             },
           });
-          toast(`Listening on ${devName}`, "good");
+          toast(`Escuchando en ${devName}`, "good");
           await loadAll();
         } catch (err) { errorToast(err); }
       });
     }
 
-    // Stop buttons
     $$("[data-stop]", el).forEach((btn) => {
       btn.addEventListener("click", async () => {
         const did = parseInt(btn.dataset.stop, 10);
-        const confirmed = await confirmDialog("Stop audio monitor", "Stop listening on this device?", "Stop", true);
-        if (!confirmed) return;
+        const ok = await confirmDialog("Detener monitor", "¿Dejar de escuchar este micrófono?", "Detener", true);
+        if (!ok) return;
         try {
           await api(`/api/audio/${did}`, { method: "DELETE" });
-          toast("Audio monitor stopped");
+          toast("Monitor detenido");
           await loadAll();
         } catch (err) { errorToast(err); }
       });
     });
   }
 
-  // ---- WebSocket events ------------------------------------------------------------
+  // ---- WebSocket -------------------------------------------------------------------
 
   const unsub = bus.on((msg) => {
     if (msg.type === "audio_event") {
-      const ev = msg.event;
-      appendEvent(ev.device_id, ev);
-      // Flash the page title briefly
-      toast(`🔊 Audio alert: ${ev.label}`, "bad");
+      appendEvent(msg.event.device_id, msg.event);
+      toast(`🚨 ${msg.event.label} detectado`, "bad");
     }
     if (msg.type === "audio_rms") {
       updateRms(msg.device_id, msg.rms, msg.threshold);
     }
   });
 
-  // ---- periodic RMS poll --------------------------------------------------------
+  // ---- Poll RMS cada segundo -------------------------------------------------------
   let rmsTimer = setInterval(async () => {
     for (const w of workers) {
       if (w.status !== "running") continue;
@@ -248,14 +288,12 @@ export async function mount(el) {
         const info = await api(`/api/audio/${w.device_id}`);
         updateRms(w.device_id, info.rms ?? 0, info.volume_threshold);
         w.rms = info.rms;
-      } catch { /* ignore offline */ }
+      } catch { /* offline */ }
     }
   }, 1000);
 
-  // ---- boot ------------------------------------------------------------------------
   await loadAll();
 
-  // Load past events for each running worker
   for (const w of workers) {
     if (w.status !== "running") continue;
     try {
@@ -264,8 +302,5 @@ export async function mount(el) {
     } catch { /* ignore */ }
   }
 
-  return () => {
-    unsub();
-    clearInterval(rmsTimer);
-  };
+  return () => { unsub(); clearInterval(rmsTimer); };
 }
