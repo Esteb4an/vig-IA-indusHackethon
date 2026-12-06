@@ -15,29 +15,29 @@ function mondayOf(d) {
   x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
   return x;
 }
-const longDate = (iso) => new Date(`${iso}T00:00`).toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+const longDate = (iso) => new Date(`${iso}T00:00`).toLocaleDateString("es-ES", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
 function reportDoc(r, f, cams) {
   const t = r.totals;
   const site = state.settings?.general.site_name || "Site";
-  const cam = f.camera_id ? cams.find((c) => c.id === f.camera_id)?.name : "All cameras";
+  const cam = f.camera_id ? cams.find((c) => c.id === f.camera_id)?.name : "Todas las cámaras";
   const end = new Date(`${r.start}T00:00`);
   end.setDate(end.getDate() + r.days - 1);
   const period = r.days === 1 ? longDate(r.start) : `${longDate(r.start)} – ${longDate(isoDate(end))}`;
-  const req = Object.entries(r.settings.required_ppe).filter(([, v]) => v).map(([k]) => ITEM_LABEL[k]).join(", ") || "none";
+  const req = Object.entries(r.settings.required_ppe).filter(([, v]) => v).map(([k]) => ITEM_LABEL[k]).join(", ") || "ninguno";
   const items = r.violations.items;
   const evidence = items.filter((v) => v.thumbnail).slice(0, 12);
   return html`
     <article class="report card" id="report">
       <header>
         <div>
-          <div class="muted small">PPE compliance report</div>
+          <div class="muted small">Reporte de cumplimiento de EPP</div>
           <h1>${site}</h1>
           <div class="text-2">${period} · ${cam}</div>
         </div>
         <div style="text-align:right" class="small text-2">
           <div class="row" style="justify-content:flex-end;gap:6px"><img src="/static/img/mark-64.png" width="22" height="22" alt="" style="border-radius:5px">Vig.IA Industrial</div>
-          Generated ${fmtTime(r.generated_at, { full: true })}<br>Required PPE: ${req}
+          Generado ${fmtTime(r.generated_at, { full: true })}<br>EPP requerido: ${req}
         </div>
       </header>
 

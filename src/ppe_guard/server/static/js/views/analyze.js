@@ -105,20 +105,20 @@ export async function mount(main, [openId]) {
     </div>`);
 
   const drawJobs = () => {
-    render($("#jobs", main), jobs.length ? html`${jobs.map((j) => jobRow(j, j.id === current))}` : html`<p class="muted small">Nothing analyzed yet.</p>`);
+    render($("#jobs", main), jobs.length ? html`${jobs.map((j) => jobRow(j, j.id === current))}` : html`<p class="muted small">Nada analizado aún.</p>`);
   };
   const drawResult = () => {
     const j = jobs.find((x) => x.id === current);
     const el = $("#result", main);
-    if (!j) { render(el, html`<div class="card empty">${icon("upload")}<h3>Upload something to analyze</h3><p>Photos are checked in a second or two. Videos are processed in the background; you can leave this page.</p></div>`); return; }
+    if (!j) { render(el, html`<div class="card empty">${icon("upload")}<h3>Sube algo para analizar</h3><p>Las fotos se verifican en uno o dos segundos. Los videos se procesan en segundo plano; puedes salir de esta página.</p></div>`); return; }
     const head = html`<div class="row" style="margin-bottom:12px"><h2 style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${j.filename}</h2>
       ${["running", "queued"].includes(j.status) ? html`<button class="btn sm" id="cancel">Cancelar</button>` : ""}
       <button class="btn sm danger" id="delete">${icon("trash", "ic-sm")}Eliminar</button></div>`;
     let body;
     if (j.status === "done") body = j.kind === "image" ? imageResult(j) : videoResult(j);
-    else if (j.status === "failed") body = html`<div class="notice bad">${j.error || "Failed"}</div>`;
-    else if (j.status === "cancelled") body = html`<div class="notice">Cancelled.</div>`;
-    else body = html`<div class="card card-pad"><p>${STATUS[j.status]?.[1]}… ${j.frames ? `${j.frames} frames so far` : ""}</p><div class="progress"><i style="width:${Math.round((j.progress || 0) * 100)}%"></i></div></div>`;
+    else if (j.status === "failed") body = html`<div class="notice bad">${j.error || "Error al procesar"}</div>`;
+    else if (j.status === "cancelled") body = html`<div class="notice">Cancelado.</div>`;
+    else body = html`<div class="card card-pad"><p>${STATUS[j.status]?.[1]}… ${j.frames ? `${j.frames} frames procesados` : ""}</p><div class="progress"><i style="width:${Math.round((j.progress || 0) * 100)}%"></i></div></div>`;
     render(el, html`${head}${body}`);
     wireResult(j);
   };

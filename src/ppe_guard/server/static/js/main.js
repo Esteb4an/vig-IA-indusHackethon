@@ -203,7 +203,7 @@ window.addEventListener("hashchange", route);
   });
   const clock = () => {
     const d = new Date();
-    $("#sb-clock").textContent = `${d.toLocaleDateString([], { weekday: "short", day: "2-digit", month: "short" })}  ${d.toLocaleTimeString([], { hour12: false })}`;
+    $("#sb-clock").textContent = `${d.toLocaleDateString("es-ES", { weekday: "short", day: "2-digit", month: "short" })}  ${d.toLocaleTimeString("es-ES", { hour12: false })}`;
   };
   clock();
   setInterval(clock, 1000);
