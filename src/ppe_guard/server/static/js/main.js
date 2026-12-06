@@ -74,7 +74,30 @@ function playViolationSound(missing) {
   _playNext();
 }
 
-// ---- live events -------------------------------------------------------------------------
+// ---- sidebar collapse ---------------------------------------------------------------
+
+const SIDEBAR_KEY = "ppe-sidebar-collapsed";
+
+function setSidebarCollapsed(collapsed) {
+  document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
+  try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch {}
+  const btn = $("#collapse-btn");
+  if (!btn) return;
+  if (collapsed) {
+    btn.title = "Expandir menú";
+    btn.querySelector("use").setAttribute("href", "#i-sidebar-expand");
+  } else {
+    btn.title = "Colapsar menú";
+    btn.querySelector("use").setAttribute("href", "#i-sidebar-collapse");
+  }
+}
+
+// Restaurar estado guardado
+try {
+  if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true);
+} catch {}
+
+
 
 function setConn(ok, text) {
   for (const el of [$("#conn"), $("#conn-m")]) {
@@ -181,6 +204,10 @@ window.addEventListener("hashchange", route);
   // Inicializa el botón de sonido con el estado guardado
   setSoundAlerts(soundAlertsEnabled);
   $("#sound-btn").addEventListener("click", () => setSoundAlerts(!soundAlertsEnabled));
+  $("#collapse-btn")?.addEventListener("click", () => {
+    const collapsed = !document.documentElement.classList.contains("sidebar-collapsed");
+    setSidebarCollapsed(collapsed);
+  });
 
   try {
     state.auth = await api("/api/auth/status");

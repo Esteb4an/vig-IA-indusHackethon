@@ -283,9 +283,15 @@ export async function mount(el) {
   // ---- Poll RMS cada segundo -------------------------------------------------------
   let rmsTimer = setInterval(async () => {
     for (const w of workers) {
-      if (w.status !== "running") continue;
+      if (!["running", "starting"].includes(w.status)) continue;
       try {
         const info = await api(`/api/audio/${w.device_id}`);
+        // Si el status cambió de starting a running, recargar la vista completa
+        if (w.status !== info.status) {
+          w.status = info.status;
+          await loadAll();
+          return;
+        }
         updateRms(w.device_id, info.rms ?? 0, info.volume_threshold);
         w.rms = info.rms;
       } catch { /* offline */ }

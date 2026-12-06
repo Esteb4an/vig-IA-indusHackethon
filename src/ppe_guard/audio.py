@@ -240,8 +240,8 @@ class AudioWorker:
         if self.cfg.use_yamnet:
             self._yamnet = _try_load_yamnet()
 
-        self.status = "running"
-        print(f"[ppe-guard audio] listening on device {self.cfg.device_id} ({self.cfg.device_name})")
+        self.status = "starting"
+        print(f"[ppe-guard audio] iniciando dispositivo {self.cfg.device_id} ({self.cfg.device_name})...")
 
         try:
             with sd.InputStream(
@@ -251,6 +251,17 @@ class AudioWorker:
                 dtype="float32",
                 blocksize=CHUNK_SAMPLES,
             ) as stream:
+                # Flush inicial — descarta frames vacíos de Windows
+                for _ in range(6):
+                    if self._stop.is_set():
+                        return
+                    stream.read(CHUNK_SAMPLES)
+
+                # Marcar como running y notificar al frontend
+                self.status = "running"
+                self._publish({"type": "audio_status", "device_id": self.cfg.device_id, "status": "running"})
+                print(f"[ppe-guard audio] listo en dispositivo {self.cfg.device_id} ({self.cfg.device_name})")
+
                 while not self._stop.is_set():
                     chunk, _ = stream.read(CHUNK_SAMPLES)
                     chunk = chunk[:, 0]  # mono

@@ -1,4 +1,4 @@
-/* Vig.IA Industrial — dashboard styles.
+﻿/* Vig.IA Industrial — dashboard styles.
    Brand: deep navy + safety orange (from the logo), steel blue for information.
    IBM Plex Sans for interface text, Plex Mono for figures and identifiers.
    Plain CSS, no build step. Dark theme by default, light theme via [data-theme="light"]. */
@@ -59,7 +59,7 @@
   --offset: 0 1px 2px rgba(0, 0, 0, 0.35);
   --radius: 8px;
   --radius-sm: 6px;
-  --sidebar-w: 248px;
+  --sidebar-w: 210px;
   --side-bg: #080d14;
   --side-line: #18222e;
   --side-text: #c9d3df;
@@ -142,19 +142,19 @@ code { background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
   background: var(--side-bg); color: var(--side-text); border-right: 1px solid var(--side-line);
 }
-.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; padding: 18px 18px 16px; border-bottom: 1px solid var(--side-line); }
-.brand img { width: 38px; height: 38px; border-radius: 9px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
-.brand-text { display: flex; flex-direction: column; min-width: 0; }
-.brand-text strong, .topbar-title { font-family: var(--font); font-weight: 700; font-size: 18px; line-height: 1.1; letter-spacing: -0.01em; color: var(--side-text); }
-.brand-text strong b, .topbar-title b { color: #f37a1f; font-weight: 700; }
-.brand-text strong span { display: block; font: 600 10px var(--font); letter-spacing: 0.22em; text-transform: uppercase; color: var(--side-muted); margin-top: 3px; }
-.brand-text small { font: 500 11.5px var(--font); color: var(--side-muted); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; padding: 16px 14px 14px; border-bottom: 1px solid var(--side-line, var(--border)); }
+.brand img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; box-shadow: 0 2px 8px rgba(0,0,0,.25), 0 0 0 1px rgba(255,255,255,.08); flex-shrink: 0; }
+.brand-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.brand-text strong, .topbar-title { font-family: var(--font); font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -0.02em; color: var(--side-text); }
+.brand-text strong b, .topbar-title b { color: #f37a1f; font-weight: 800; }
+.brand-text strong span { display: block; font: 600 11px var(--font); letter-spacing: 0.18em; text-transform: uppercase; color: var(--side-muted); margin-top: 4px; }
+.brand-text small { font: 500 11px var(--font); color: var(--side-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
 
-.nav { display: flex; flex-direction: column; padding: 6px 10px; overflow-y: auto; }
-.nav-section { font: 600 10.5px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--side-muted); padding: 16px 10px 6px; }
+.nav { display: flex; flex-direction: column; padding: 4px 8px; overflow-y: auto; }
+.nav-section { font: 600 10px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--side-muted); padding: 14px 8px 5px; }
 .nav a {
-  position: relative; display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 11px;
-  padding: 8px 10px; border-radius: 6px; text-decoration: none; color: var(--side-text); font: 500 14px var(--font);
+  position: relative; display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 9px;
+  padding: 7px 8px; border-radius: 6px; text-decoration: none; color: var(--side-text); font: 500 13px var(--font);
 }
 .nav a .code { display: none; }
 .nav a .ic { color: var(--side-muted); }
@@ -794,3 +794,56 @@ dl.meta dt:last-of-type, dl.meta dd:last-of-type { border-bottom: 0; }
 .audio-event-time { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
 .audio-event-label { flex: 1; color: var(--text); }
 .audio-event-meta { font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+
+/* ---- sidebar collapse -------------------------------------------------------------------- */
+:root { --sidebar-w: 210px; --sidebar-collapsed-w: 56px; }
+
+/* Cuando el sidebar está colapsado */
+html.sidebar-collapsed .shell { grid-template-columns: var(--sidebar-collapsed-w) 1fr; }
+html.sidebar-collapsed .sidebar { width: var(--sidebar-collapsed-w); overflow: hidden; }
+
+/* Ocultar textos y elementos que no caben */
+html.sidebar-collapsed .brand-text,
+html.sidebar-collapsed .nav-section,
+html.sidebar-collapsed .nav a span:not(.nav-badge):not(.nav-live),
+html.sidebar-collapsed .conn span,
+html.sidebar-collapsed .sys { display: none; }
+
+/* Centrar íconos en el nav */
+html.sidebar-collapsed .nav a {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 10px 0;
+  gap: 0;
+}
+html.sidebar-collapsed .nav a .ic { width: 20px; height: 20px; color: var(--side-muted); }
+html.sidebar-collapsed .nav a:hover .ic,
+html.sidebar-collapsed .nav a.active .ic { color: #f37a1f; }
+
+/* Badge se pone encima del ícono */
+html.sidebar-collapsed .nav-badge {
+  position: absolute; top: 4px; right: 4px;
+  min-width: 16px; padding: 0 4px; font-size: 10px;
+}
+
+/* Brand: solo el logo */
+html.sidebar-collapsed .brand { justify-content: center; padding: 14px 0; }
+html.sidebar-collapsed .brand img { width: 36px; height: 36px; }
+
+/* Footer: solo los botones centrados */
+html.sidebar-collapsed .sidebar-foot {
+  flex-direction: column; align-items: center; padding: 10px 0; gap: 6px;
+}
+html.sidebar-collapsed .sidebar-foot .row-tight {
+  flex-direction: column; gap: 4px;
+}
+
+/* Transición suave */
+.sidebar { transition: width .22s cubic-bezier(.4,0,.2,1); }
+.shell { transition: grid-template-columns .22s cubic-bezier(.4,0,.2,1); }
+.brand-text, .nav a span, .nav-section, .conn span, .sys { transition: opacity .15s; }
+html.sidebar-collapsed .brand-text,
+html.sidebar-collapsed .nav a span,
+html.sidebar-collapsed .nav-section,
+html.sidebar-collapsed .conn span,
+html.sidebar-collapsed .sys { opacity: 0; }
