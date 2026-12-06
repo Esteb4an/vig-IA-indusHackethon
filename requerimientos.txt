@@ -1,0 +1,33 @@
+# vig-IA-INDUSTRIAL — Requerimientos
+# Generado con: pip freeze
+# Python 3.11+
+# Instalar con: pip install -r requerimientos.txt
+
+# ---- Core del sistema ----
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
+python-multipart==0.0.34
+starlette==1.10.0
+
+# ---- Detección visual (YOLO + tracker) ----
+ultralytics==8.4.227
+opencv-python==5.1.0.95
+lap==0.5.14
+torch==2.15.0
+torchvision==0.29.2
+
+# ---- Detección de audio (YAMNet) ----
+sounddevice==0.5.6
+tensorflow==2.22.0
+tensorflow-hub==0.16.1
+tf_keras==2.22.0
+
+# ---- Utilidades ----
+numpy==2.4.6
+pillow==13.0.0
+requests==2.34.2
+cryptography==51.0.1
+segno==1.6.6
+python-dotenv==1.2.4
+httpx==0.29.0
