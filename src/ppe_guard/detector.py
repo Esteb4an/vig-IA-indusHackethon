@@ -58,7 +58,7 @@ _STATE_COLOR = {
     WorkerState.UNMONITORED: (130, 130, 130),
 }
 _ZONE_COLOR = {"ppe": (0, 183, 245), "restricted": (54, 67, 244)}  # BGR: amber, red
-_ITEM_ABBR = {PPEItem.HELMET: "Helmet", PPEItem.VEST: "Vest", PPEItem.MASK: "Mask"}
+_ITEM_ABBR = {PPEItem.HELMET: "Casco", PPEItem.VEST: "Chaleco", PPEItem.MASK: "Mascarilla"}
 _STATUS_MARK = {ItemStatus.WORN: "ok", ItemStatus.MISSING: "NO", ItemStatus.UNKNOWN: "?"}
 
 

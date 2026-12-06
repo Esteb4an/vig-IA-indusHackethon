@@ -14,15 +14,12 @@ import * as emergencies from "./views/emergencies.js";
 
 // ---- alertas de sonido PPE -------------------------------------------------------------------
 
-const SOUNDS = {
-  helmet:   new Audio("/static/sounds/sin_casco.mp3"),
-  vest:     new Audio("/static/sounds/sin_chaleco.mp3"),
-  mask:     new Audio("/static/sounds/sin_barbijo.mp3"),
-  complete: new Audio("/static/sounds/sin_epp_completo.mp3"),
+const SOUND_SRCS = {
+  helmet:   "/static/sounds/sin_casco.mp3",
+  vest:     "/static/sounds/sin_chaleco.mp3",
+  mask:     "/static/sounds/sin_barbijo.mp3",
+  complete: "/static/sounds/sin_epp_completo.mp3",
 };
-
-// Precarga los archivos
-Object.values(SOUNDS).forEach(a => { a.preload = "auto"; a.load(); });
 
 let soundAlertsEnabled = false;
 try { soundAlertsEnabled = localStorage.getItem("ppe-sound-alerts") === "true"; } catch {}
@@ -30,16 +27,18 @@ try { soundAlertsEnabled = localStorage.getItem("ppe-sound-alerts") === "true"; 
 // Cola de reproducción: solo suena un audio a la vez
 let _soundPlaying = false;
 const _soundQueue = [];
-const _soundLastPlayed = {};   // key → timestamp, para cooldown por tipo
-const SOUND_COOLDOWN_MS = 15000; // 15 segundos por tipo antes de repetirlo
+const _soundLastPlayed = {};
+const SOUND_COOLDOWN_MS = 15000;
 
 function _playNext() {
   if (_soundPlaying || _soundQueue.length === 0) return;
-  const audio = _soundQueue.shift();
+  const src = _soundQueue.shift();
   _soundPlaying = true;
-  audio.currentTime = 0;
-  audio.play().catch(() => { _soundPlaying = false; _playNext(); });
-  audio.onended = () => { _soundPlaying = false; _playNext(); };
+  // Crear un objeto Audio nuevo por reproducción — evita problemas en Firefox/Linux
+  const a = new Audio(src);
+  a.play().catch(() => { _soundPlaying = false; _playNext(); });
+  a.onended = () => { _soundPlaying = false; _playNext(); };
+  a.onerror = () => { _soundPlaying = false; _playNext(); };
 }
 
 function setSoundAlerts(enabled) {
@@ -50,30 +49,28 @@ function setSoundAlerts(enabled) {
   btn.title = enabled ? "Alertas de sonido: ON" : "Alertas de sonido: OFF";
   btn.classList.toggle("sound-on", enabled);
   btn.querySelector("use").setAttribute("href", enabled ? "#i-bell" : "#i-bell-off");
+  // Si se apaga, limpiar la cola y detener lo que esté sonando
+  if (!enabled) {
+    _soundQueue.length = 0;
+    _soundPlaying = false;
+  }
 }
 
 function playViolationSound(missing) {
   if (!soundAlertsEnabled || !missing?.length) return;
 
   let key;
-  let sound;
-  if (missing.length >= 2) {
-    key = "complete"; sound = SOUNDS.complete;
-  } else if (missing[0] === "helmet") {
-    key = "helmet";   sound = SOUNDS.helmet;
-  } else if (missing[0] === "vest") {
-    key = "vest";     sound = SOUNDS.vest;
-  } else if (missing[0] === "mask") {
-    key = "mask";     sound = SOUNDS.mask;
-  }
-  if (!sound) return;
+  if (missing.length >= 2)      key = "complete";
+  else if (missing[0] === "helmet") key = "helmet";
+  else if (missing[0] === "vest")   key = "vest";
+  else if (missing[0] === "mask")   key = "mask";
+  if (!key) return;
 
-  // Cooldown: no encolar el mismo sonido si se reprodujo hace menos de 15s
   const now = Date.now();
   if (_soundLastPlayed[key] && now - _soundLastPlayed[key] < SOUND_COOLDOWN_MS) return;
   _soundLastPlayed[key] = now;
 
-  _soundQueue.push(sound);
+  _soundQueue.push(SOUND_SRCS[key]);
   _playNext();
 }
 
