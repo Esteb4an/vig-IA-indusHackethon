@@ -1,4 +1,4 @@
-﻿// One camera: large live view, per-worker table and its recent Infracciones.
+// One camera: large live view, per-worker table and its recent violations.
 import { $, api, errorToast, fmtDuration, fmtTime, html, icon, ITEM_LABEL, missingBadges, raw, render, STATE_LABEL, workerName } from "../util.js";
 import { bus } from "../store.js";
 import { statusPill } from "./live.js";
@@ -7,7 +7,7 @@ function workersTable(workers) {
   const rows = workers.filter((w) => !w.synthetic || w.state === "violation");
   if (!rows.length) return html`<div class="empty small">Sin trabajadores en vista.</div>`;
   const mark = { worn: html`<span class="pill good">puesto</span>`, missing: html`<span class="pill bad">falta</span>`, unknown: html`<span class="muted">no visible</span>` };
-  const cls = { Infracción: "bad", compliant: "good", pending: "warn", unknown: "", unmonitored: "" };
+  const cls = { violation: "bad", compliant: "good", pending: "warn", unknown: "", unmonitored: "" };
   return html`<div class="table-wrap"><table class="table workers-table">
     <thead><tr><th>Trabajador</th><th>Estado</th><th>Requerido aquí</th><th>Zona</th></tr></thead>
     <tbody>${rows.map((w) => html`<tr>
@@ -52,7 +52,7 @@ export async function mount(main, [id]) {
           </section>
         </div>
         <section class="card">
-          <div class="card-head"><h2>${icon("alert")}Infracciones recientes</h2><a class="small muted" href="#/violations?camera_id=${cam.id}">Ver todas</a></div>
+          <div class="card-head"><h2>${icon("alert")}Violaciones recientes</h2><a class="small muted" href="#/violations?camera_id=${cam.id}">Ver todas</a></div>
           <div id="recent"></div>
         </section>
       </div>`);
@@ -63,7 +63,7 @@ export async function mount(main, [id]) {
       <a class="feed-item ${v.ongoing ? "" : "closed"}" href="#/violations/${v.id}">
         ${v.thumbnail ? html`<img class="thumb" src="/snapshots/${v.thumbnail}" alt="" loading="lazy">` : ""}
         <span>${missingBadges(v)}<br><span class="t">${fmtTime(v.started_at)} · ${v.ongoing ? "ongoing" : fmtDuration(v.duration)}</span></span>
-      </a>`)}` : html`<div class="empty small">No Infracciones recorded.</div>`);
+      </a>`)}` : html`<div class="empty small">No violations recorded.</div>`);
   };
   draw();
   loadRecent().catch(errorToast);
@@ -83,7 +83,7 @@ export async function mount(main, [id]) {
   });
 
   const off = bus.on(async (m) => {
-    if (m.camera_id !== id && m.Infracción?.camera_id !== id) return;
+    if (m.camera_id !== id && m.violation?.camera_id !== id) return;
     if (m.type === "frame") {
       render($("#workers", main), workersTable(m.workers));
       $("#view", main)?.classList.toggle("violating", m.violating);

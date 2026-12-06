@@ -1,10 +1,10 @@
-﻿// App shell: routing, live WebSocket, theme and the sidebar.
+// App shell: routing, live WebSocket, theme and the sidebar.
 import { $, $$, api, closeDialog, errorToast } from "./util.js";
 import { bus, loadSettings, refreshBadge, state } from "./store.js";
 import * as live from "./views/live.js";
 import * as camera from "./views/camera.js";
 import * as zones from "./views/zones.js";
-import * as Infracciones from "./views/Infracciones.js";
+import * as violations from "./views/violations.js";
 import * as analytics from "./views/analytics.js";
 import * as reports from "./views/reports.js";
 import * as analyze from "./views/analyze.js";
@@ -56,7 +56,7 @@ function setSoundAlerts(enabled) {
   }
 }
 
-function playInfraccionesound(missing) {
+function playViolationSound(missing) {
   if (!soundAlertsEnabled || !missing?.length) return;
 
   let key;
@@ -132,7 +132,7 @@ const routes = [
   [/^#\/live$/, live, "live"],
   [/^#\/cameras\/([\w-]+)\/zones$/, zones, "live"],
   [/^#\/cameras\/([\w-]+)$/, camera, "live"],
-  [/^#\/Infracciones(?:\/(\w+))?$/, Infracciones, "Infracciones"],
+  [/^#\/violations(?:\/(\w+))?$/, violations, "violations"],
   [/^#\/analytics$/, analytics, "analytics"],
   [/^#\/reports$/, reports, "reports"],
   [/^#\/analyze(?:\/(\w+))?$/, analyze, "analyze"],
@@ -196,9 +196,9 @@ window.addEventListener("hashchange", route);
       const b = $("#badge-emergencies");
       if (b) { b.hidden = false; b.textContent = parseInt(b.textContent || "0") + 1; }
     }
-    // Reproducir sonido al abrir una Infracción de EPP
-    if (m.type === "violation" && m.event === "opened" && m.Infracción?.kind === "ppe") {
-      playInfraccionesound(m.Infracción.missing);
+    // Reproducir sonido al abrir una violación de EPP
+    if (m.type === "violation" && m.event === "opened" && m.violation?.kind === "ppe") {
+      playViolationSound(m.violation.missing);
     }
   });
   const clock = () => {

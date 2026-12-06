@@ -1,4 +1,4 @@
-﻿// Live: KPIs, every camera with its stream and workers, and the event feed.
+// Live: KPIs, every camera with its stream and workers, and the event feed.
 import { $, $$, api, errorToast, fmtPct, fmtTime, html, icon, ITEM_LABEL, kpi, raw, rateClass, render, violationTitle, workerName } from "../util.js";
 import { bus } from "../store.js";
 
@@ -72,9 +72,9 @@ function feedItem(v, event) {
 
 function kpis(s) {
   return html`
-    ${kpi({ label: "Infracciones abiertas", value: s.ongoing, icon: "siren", alert: s.ongoing > 0, sub: `${s.violating_now} trabajador(es) ahora mismo` })}
-    ${kpi({ label: "Infracciones hoy", value: s.today, icon: "alert", sub: `${s.unacknowledged} pendientes de revisión` })}
-    ${kpi({ label: "Cumplimiento hoy", value: fmtPct(s.compliance_today), tone: rateClass(s.compliance_today), icon: "shield", sub: "tiempo monitorizado sin Infracción" })}
+    ${kpi({ label: "Violaciones abiertas", value: s.ongoing, icon: "siren", alert: s.ongoing > 0, sub: `${s.violating_now} trabajador(es) ahora mismo` })}
+    ${kpi({ label: "Violaciones hoy", value: s.today, icon: "alert", sub: `${s.unacknowledged} pendientes de revisión` })}
+    ${kpi({ label: "Cumplimiento hoy", value: fmtPct(s.compliance_today), tone: rateClass(s.compliance_today), icon: "shield", sub: "tiempo monitorizado sin violación" })}
     ${kpi({ label: "Trabajadores en vista", value: s.workers_in_view, icon: "users", sub: "en cámaras activas" })}
     ${kpi({ label: "Cámaras en vivo", value: s.cameras_running, of: s.cameras_total, icon: "video", sub: s.alert_error ? "fallo en envío de alertas" : "streams activos" })}`;
 }
@@ -93,7 +93,7 @@ export async function mount(main) {
     <div class="live-layout">
       <div class="cams" id="cams"></div>
       <section class="card">
-        <div class="card-head"><h2>${icon("activity")}Eventos en vivo</h2><a class="small muted" href="#/violations">Todas las Infracciones →</a></div>
+        <div class="card-head"><h2>${icon("activity")}Eventos en vivo</h2><a class="small muted" href="#/violations">Todas las violaciones →</a></div>
         <div class="feed" id="feed"><div class="empty small">Sin eventos aún.</div></div>
       </section>
     </div>`);
@@ -164,7 +164,7 @@ export async function mount(main) {
       const c = cams.find((x) => x.id === m.camera_id);
       if (c && c.status !== m.status) loadCams();
     } else if (m.type === "violation" && m.event !== "updated") {
-      addFeed(m.Infracción, m.event);
+      addFeed(m.violation, m.event);
       loadStats();
     } else if (m.type === "connected") {
       loadCams(); loadStats();

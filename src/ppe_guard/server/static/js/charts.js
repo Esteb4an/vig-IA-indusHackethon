@@ -1,4 +1,4 @@
-﻿// Small dependency-free SVG charts with hover tooltips.
+// Small dependency-free SVG charts with hover tooltips.
 import { esc } from "./util.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -184,7 +184,7 @@ export function heatmap(el, matrix) {
     c.addEventListener("mousemove", (e) => {
       const [title, v] = c.dataset.tip.split("|");
       const r = el.getBoundingClientRect();
-      showTip(el, tip, e.clientX - r.left, e.clientY - r.top, `<b>${title}</b><div class="r"><span>Infracciones</span><b>${v}</b></div>`);
+      showTip(el, tip, e.clientX - r.left, e.clientY - r.top, `<b>${title}</b><div class="r"><span>Violations</span><b>${v}</b></div>`);
     });
     c.addEventListener("mouseleave", () => { tip.hidden = true; });
   });
