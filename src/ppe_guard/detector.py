@@ -43,10 +43,49 @@ class Detector:
         conf = b.conf.cpu().numpy()
         cls = b.cls.cpu().numpy().astype(int)
         ids = b.id.cpu().numpy().astype(int) if b.id is not None else [None] * len(cls)
-        return [
+        dets = [
             Detection(self.names[c], float(cf), tuple(float(v) for v in box), None if i is None else int(i))
             for box, cf, c, i in zip(xyxy, conf, cls, ids, strict=True)
         ]
+        return check_vest_colour(frame, dets) if s.hivis_check else dets
+
+
+# High-visibility fabric in OpenCV HSV (hue 0-180). Measured on webcam footage: an orange
+# vest sits around H 5-8, S 150-180, V 200-240, while skin stays near S 105, V 140.
+_HIVIS_RANGES = (
+    ((0, 140, 150), (22, 255, 255)),   # fluorescent orange / red-orange
+    ((23, 110, 140), (45, 255, 255)),  # fluorescent yellow / lime
+)
+# Share of the torso that must be hi-vis colour to overrule a "no vest" from the model.
+HIVIS_MIN_SHARE = 0.35
+
+
+def hivis_share(frame: np.ndarray, box: tuple[float, float, float, float]) -> float:
+    """Share of the centre of ``box`` (the chest, away from arms and background) in hi-vis colour."""
+    h, w = frame.shape[:2]
+    x1, y1, x2, y2 = box
+    bw, bh = x2 - x1, y2 - y1
+    cx1, cx2 = int(max(0, x1 + bw * 0.2)), int(min(w, x2 - bw * 0.2))
+    cy1, cy2 = int(max(0, y1 + bh * 0.15)), int(min(h, y2 - bh * 0.15))
+    if cx2 - cx1 < 4 or cy2 - cy1 < 4:
+        return 0.0
+    hsv = cv2.cvtColor(frame[cy1:cy2, cx1:cx2], cv2.COLOR_BGR2HSV)
+    mask = np.zeros(hsv.shape[:2], np.uint8)
+    for lo, hi in _HIVIS_RANGES:
+        mask |= cv2.inRange(hsv, np.array(lo, np.uint8), np.array(hi, np.uint8))
+    return float(np.count_nonzero(mask)) / mask.size
+
+
+def check_vest_colour(frame: np.ndarray, dets: list[Detection]) -> list[Detection]:
+    """Second opinion on "no vest": the model was trained mostly on yellow vests and can
+    call an orange hi-vis vest or jacket "NO-Safety Vest". If the box is mostly hi-vis
+    fabric, it is a vest."""
+    out = []
+    for d in dets:
+        if d.cls.lower().replace("_", "-") == "no-safety vest" and hivis_share(frame, d.box) >= HIVIS_MIN_SHARE:
+            d = Detection("Safety Vest", d.conf, d.box, d.track_id)
+        out.append(d)
+    return out
 
 
 # BGR colours

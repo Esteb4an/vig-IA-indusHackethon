@@ -123,6 +123,40 @@ def _containment(inner: Box, outer: Box) -> float:
     return inter / a if a > 0 else 0.0
 
 
+def _iou(a: Box, b: Box) -> float:
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    union = _area(a) + _area(b) - inter
+    return inter / union if union > 0 else 0.0
+
+
+# A "missing" box must beat a "worn" box for the same item by this much confidence.
+_MISSING_MARGIN = 0.1
+# A new track this close to a just-lost one is taken to be the same person.
+_HANDOFF_IOU = 0.4
+
+
+def _head_above(head: Box, persons: Sequence[Detection]) -> int:
+    """Index of the person whose box starts just below ``head``, or -1.
+
+    Close to the camera the model often boxes a person from the shoulders down, leaving
+    the helmet above the box. The head must sit over the box horizontally and end no
+    more than one head-height above its top.
+    """
+    hw, hh = head[2] - head[0], head[3] - head[1]
+    if hw <= 0 or hh <= 0:
+        return -1
+    best, best_gap = -1, None
+    for i, p in enumerate(persons):
+        b = p.box
+        overlap = max(0.0, min(head[2], b[2]) - max(head[0], b[0])) / hw
+        gap = b[1] - head[3]
+        if overlap >= 0.6 and -0.5 * hh <= gap <= hh and (best_gap is None or abs(gap) < best_gap):
+            best, best_gap = i, abs(gap)
+    return best
+
+
 def _in_region(item: PPEItem, ppe: Box, person: Box) -> bool:
     h = person[3] - person[1]
     if h <= 0:
@@ -144,11 +178,14 @@ class Observation:
     synthetic: bool = False  # no person box; inferred from an unassigned NO-* detection
 
 
-def associate(detections: Sequence[Detection], min_overlap: float = 0.5) -> list[Observation]:
+def associate(
+    detections: Sequence[Detection], min_overlap: float = 0.5, missing_conf: float = 0.0
+) -> list[Observation]:
     """Group PPE detections under the person they belong to.
 
     A ``NO-*`` box that matches no person still produces an observation, because the model
-    sometimes finds a bare head without finding the person under it.
+    sometimes finds a bare head without finding the person under it. ``NO-*`` boxes below
+    ``missing_conf`` are dropped: a doubtful "missing" must never count against a worker.
     """
     persons: list[Detection] = []
     ppe: list[tuple[Detection, str, PPEItem]] = []
@@ -157,6 +194,8 @@ def associate(detections: Sequence[Detection], min_overlap: float = 0.5) -> list
         if kind == "person":
             persons.append(d)
         elif item is not None:
+            if kind == "missing" and d.conf < missing_conf:
+                continue
             ppe.append((d, kind, item))
 
     obs: list[Observation] = []
@@ -174,11 +213,16 @@ def associate(detections: Sequence[Detection], min_overlap: float = 0.5) -> list
             score = _containment(d.box, p.box)
             if score >= min_overlap and score > best_score and _in_region(item, d.box, p.box):
                 best_idx, best_score = i, score
+        if best_idx < 0 and item is not PPEItem.VEST:
+            best_idx = _head_above(d.box, persons)
         status = ItemStatus.WORN if kind == "worn" else ItemStatus.MISSING
         if best_idx >= 0:
             k = (best_idx, item)
-            if d.conf > best_conf.get(k, -1.0):
-                best_conf[k] = d.conf
+            # When the model sees both "helmet" and "no helmet" on one person, "missing"
+            # must win clearly: ties go to the item being worn.
+            score = d.conf - (_MISSING_MARGIN if kind == "missing" else 0.0)
+            if score > best_conf.get(k, -1.0):
+                best_conf[k] = score
                 obs[best_idx].items[item] = status
         elif status is ItemStatus.MISSING:
             key = f"u{d.track_id}" if d.track_id is not None else f"u{j + 1}"
@@ -225,22 +269,44 @@ class ViolationEvent:
 
 @dataclass
 class _ItemHistory:
-    samples: deque = field(default_factory=deque)  # (t, missing: bool)
+    """What the last few seconds of frames said about one item of one worker.
 
-    def add(self, t: float, missing: bool) -> None:
+    Each sample is ``(t, missing)`` where ``missing`` is True, False (worn) or None (the
+    worker was seen but the model said nothing about the item). Frames with no answer
+    still count: two "missing" frames among thirty silent ones are noise, not evidence.
+    """
+
+    samples: deque = field(default_factory=deque)  # (t, missing: bool | None)
+
+    def add(self, t: float, missing: bool | None) -> None:
         self.samples.append((t, missing))
 
     def prune(self, before: float) -> None:
         while self.samples and self.samples[0][0] < before:
             self.samples.popleft()
 
+    def _known(self) -> list[tuple[float, bool]]:
+        return [(t, m) for t, m in self.samples if m is not None]
+
+    def has_known(self) -> bool:
+        return any(m is not None for _, m in self.samples)
+
     def missing_ratio(self) -> float:
+        """Share of the frames that said anything about the item that said 'missing'."""
+        known = self._known()
+        if not known:
+            return 0.0
+        return sum(1 for _, m in known if m) / len(known)
+
+    def missing_coverage(self) -> float:
+        """Share of all frames (silent ones included) that said 'missing'."""
         if not self.samples:
             return 0.0
         return sum(1 for _, m in self.samples if m) / len(self.samples)
 
     def span(self) -> float:
-        return self.samples[-1][0] - self.samples[0][0] if len(self.samples) > 1 else 0.0
+        known = self._known()
+        return known[-1][0] - known[0][0] if len(known) > 1 else 0.0
 
 
 @dataclass
@@ -311,10 +377,11 @@ def evaluate_still(
     required: Sequence[PPEItem],
     min_overlap: float = 0.5,
     strict: bool = False,
+    missing_conf: float = 0.0,
 ) -> FrameResult:
     """Judge a single image (no time dimension): a required item seen missing is a violation."""
     views = []
-    for ob in associate(detections, min_overlap):
+    for ob in associate(detections, min_overlap, missing_conf):
         missing = [
             i for i in required
             if ob.items[i] is ItemStatus.MISSING
@@ -329,8 +396,11 @@ def evaluate_still(
 
 
 # A violation opens when an item was reported missing in at least this share of the
-# samples in the delay window.
-_OPEN_RATIO = 0.6
+# frames that said anything about it in the delay window...
+_OPEN_RATIO = 0.7
+# ...and in at least this share of all frames the worker was seen in, so a few "missing"
+# frames among many where the model saw nothing do not add up to a violation.
+_OPEN_COVERAGE = 0.5
 # The worker counts as compliant again once the share drops below this.
 _CLEAR_RATIO = 0.25
 # Longest gap between two frames that still counts as continuous observation time.
@@ -438,10 +508,12 @@ class ComplianceEngine:
         dt = 0.0 if self._last_update is None else min(max(now - self._last_update, 0.0), _MAX_DT)
         self._last_update = now
 
-        for ob in associate(list(detections), s.min_overlap):
+        observations = associate(list(detections), s.min_overlap, s.missing_confidence)
+        present = {ob.key for ob in observations}
+        for ob in observations:
             w = self._workers.get(ob.key)
             if w is None:
-                w = _Worker(ob.key, now, now, ob.box, ob.synthetic)
+                w = self._take_over(ob, present, now) or _Worker(ob.key, now, now, ob.box, ob.synthetic)
                 self._workers[ob.key] = w
             w.last_seen, w.box, w.last_items = now, ob.box, ob.items
 
@@ -451,6 +523,8 @@ class ComplianceEngine:
                     st = ItemStatus.MISSING
                 if st is not ItemStatus.UNKNOWN:
                     w.history[item].add(now, st is ItemStatus.MISSING)
+                elif not ob.synthetic:
+                    w.history[item].add(now, None)
                 w.history[item].prune(now - max(s.violation_delay, 0.5))
 
             inside = self._zones_at(ob.box, frame_size)
@@ -484,6 +558,29 @@ class ComplianceEngine:
                 del self._workers[key]
 
         return FrameResult(views, events)
+
+    def _take_over(self, ob: Observation, present: set[str], now: float) -> _Worker | None:
+        """Hand a lost worker's state to a new track ID that appeared where they stood.
+
+        The tracker sometimes gives the same person a new ID (occlusion, fast motion).
+        Without this, the person would get a second violation in the log for one event.
+        """
+        if ob.synthetic:
+            return None
+        best, best_iou = None, _HANDOFF_IOU
+        for key, w in self._workers.items():
+            if w.synthetic or key in present or w.last_seen >= now:
+                continue
+            if now - w.last_seen > self.settings.lost_timeout:
+                continue
+            overlap = _iou(w.box, ob.box)
+            if overlap >= best_iou:
+                best, best_iou = key, overlap
+        if best is None:
+            return None
+        w = self._workers.pop(best)
+        w.key = ob.key
+        return w
 
     def _snapshot_due(self, v: Violation, now: float) -> bool:
         s = self.settings
@@ -536,14 +633,15 @@ class ComplianceEngine:
         for item in required:
             h = w.history[item]
             ratio = h.missing_ratio()
-            if not h.samples:
+            if not h.has_known():
                 any_unknown = True
                 # The item went out of view mid-violation: keep the violation open rather
                 # than counting "can't see it" as compliant.
                 if w.violation is not None and item in w.violation.missing:
                     pending = True
                 continue
-            if ratio >= _OPEN_RATIO and observed_long_enough and h.span() >= delay * 0.5:
+            if (ratio >= _OPEN_RATIO and h.missing_coverage() >= _OPEN_COVERAGE
+                    and observed_long_enough and h.span() >= delay * 0.5):
                 missing_now.append(item)
             elif ratio >= _CLEAR_RATIO:
                 pending = True

@@ -200,7 +200,8 @@ class AnalysisManager:
             dets = det(frame, track=False)
             weights = det.weights_path.name
         res = evaluate_still(dets, required, settings.compliance.min_overlap,
-                             settings.compliance.treat_unseen_as_missing)
+                             settings.compliance.treat_unseen_as_missing,
+                             settings.compliance.missing_confidence)
         out = draw(frame, res, dets, required)
         cv2.imwrite(str(d / "result.jpg"), out, [cv2.IMWRITE_JPEG_QUALITY, 90])
         src.unlink(missing_ok=True)

@@ -43,6 +43,11 @@ class ComplianceSettings(BaseModel):
     min_overlap: float = Field(
         0.5, gt=0, le=1, description="Share of a PPE box that must lie inside a person box."
     )
+    missing_confidence: float = Field(
+        0.6, ge=0.01, le=1,
+        description="Minimum confidence for a 'missing item' box (NO-Hardhat...). Weaker ones "
+                    "are ignored, so a doubtful frame never counts against a worker.",
+    )
     snapshot_interval: float = Field(
         10.0, ge=1, le=3600, description="Seconds between snapshots of an ongoing violation."
     )
@@ -61,6 +66,11 @@ class DetectionSettings(BaseModel):
         "bytetrack.yaml", description="Multi-object tracker that keeps worker IDs across frames."
     )
     max_fps: float = Field(10.0, ge=1, le=120, description="Upper bound on processed frames per second.")
+    hivis_check: bool = Field(
+        True,
+        description="Overrule a 'no vest' from the model when the torso is mostly fluorescent "
+                    "orange or yellow fabric (the model knows yellow vests best).",
+    )
 
 
 class AlertSettings(BaseModel):

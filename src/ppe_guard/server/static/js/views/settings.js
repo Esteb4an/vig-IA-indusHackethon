@@ -46,12 +46,14 @@ const PAGES = {
       <label class="field">Modelo<input name="detection.weights" list="models-list" placeholder="auto"><span class="hint">"auto", nombre de un modelo, o ruta a un archivo .pt. Reinicia las cámaras para aplicar.</span></label>
       <datalist id="models-list">${raw('<option value="auto">')}${models.map((m) => html`<option value="${m.name}">${m.description}${m.downloaded ? "" : " (se descarga al primer uso)"}</option>`)}</datalist>
       ${num("detection.confidence", "Confianza", 'min="0.01" max="1" step="any"', "Menor detecta más, con más falsas alarmas.")}
+      ${num("compliance.missing_confidence", "Confianza para \"sin EPP\"", 'min="0.01" max="1" step="any"', "Un \"sin casco\" o \"sin chaleco\" por debajo de esto se ignora. Más alto = menos falsas alarmas.")}
       ${num("detection.iou", "IoU (NMS)", 'min="0.05" max="1" step="any"', "Ignorado por modelos sin NMS como YOLO26.")}
       ${num("detection.imgsz", "Tamaño de imagen", 'min="160" max="1920" step="32"')}
       <label class="field">Dispositivo<input name="detection.device" data-nullable placeholder="auto (GPU si está disponible)"><span class="hint">cpu, 0, cuda:0, mps…</span></label>
       <label class="field">Tracker<select name="detection.tracker"><option value="bytetrack.yaml">ByteTrack</option><option value="botsort.yaml">BoT-SORT</option></select></label>
       ${num("detection.max_fps", "FPS máx. por cámara", 'min="1" max="120" step="1"', "Limita el uso de GPU/CPU.")}
-    </div>`),
+    </div>
+    ${check("detection.hivis_check", "Confirmar chaleco por color", "Si el modelo dice \"sin chaleco\" pero el torso es tela fluorescente naranja o amarilla, se cuenta como chaleco puesto.")}`),
   recording: () => formPage("Grabación", "Clips de video cortos guardados con cada violación, junto a sus capturas.", html`
     ${check("recording.clips", "Guardar un clip con cada violación", "Incluye unos segundos antes de que comenzara la violación.")}
     <div class="field-grid">

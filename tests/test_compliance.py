@@ -192,3 +192,65 @@ def test_reset_closes_open_violations():
     _frames(eng, [person(PERSON_A, 1), item("NO-Hardhat", HEAD_A)], 0, 2)
     ev = eng.reset()
     assert [e.kind for e in ev] == ["closed"]
+
+
+# ---- false-alarm guards -------------------------------------------------------------------
+
+
+def test_weak_missing_box_is_ignored():
+    """A doubtful 'no helmet' (below missing_confidence) never counts against the worker."""
+    eng = ComplianceEngine(ComplianceSettings(violation_delay=1.0))
+    dets = [person(PERSON_A, 1), item("NO-Hardhat", HEAD_A, 0.45), item("Safety Vest", TORSO_A)]
+    res = _frames(eng, dets, 0, 4)
+    assert not _events(res)
+    assert res[-1].workers[0].items[PPEItem.HELMET] is ItemStatus.UNKNOWN
+
+
+def test_worn_wins_a_close_call():
+    obs = associate([person(PERSON_A), item("Hardhat", HEAD_A, 0.70), item("NO-Hardhat", HEAD_A, 0.75)])
+    assert obs[0].items[PPEItem.HELMET] is ItemStatus.WORN
+
+
+def test_sparse_missing_frames_among_silent_ones_do_not_open():
+    """Helmet worn but mostly undetected; 'missing' flickers in now and then."""
+    s = ComplianceSettings(violation_delay=2.0)
+    s.required_ppe.mask = False
+    eng = ComplianceEngine(s)
+    silent = [person(PERSON_A, 1), item("Safety Vest", TORSO_A)]
+    flicker = [person(PERSON_A, 1), item("NO-Hardhat", HEAD_A, 0.7), item("Safety Vest", TORSO_A)]
+    results = [eng.update(flicker if i % 4 == 0 else silent, now=i / 10) for i in range(80)]
+    assert not _events(results)
+
+
+def test_new_track_id_for_same_person_does_not_duplicate_violation():
+    s = ComplianceSettings(violation_delay=1.0, lost_timeout=3.0)
+    s.required_ppe.mask = False
+    eng = ComplianceEngine(s)
+    bad = lambda tid: [person(PERSON_A, tid), item("NO-Hardhat", HEAD_A), item("Safety Vest", TORSO_A)]  # noqa: E731
+    shifted = (105, 102, 205, 402)  # the tracker lost them and found them a few pixels away
+    ev = _events(_frames(eng, bad(1), 0, 3))
+    ev += _events(_frames(eng, [Detection("Person", 0.9, shifted, 7), item("NO-Hardhat", HEAD_A),
+                                item("Safety Vest", TORSO_A)], 3, 8))
+    assert len([e for e in ev if e.kind == "opened"]) == 1
+    assert not [e for e in ev if e.kind == "closed"]
+
+
+def test_different_person_elsewhere_still_gets_own_violation():
+    s = ComplianceSettings(violation_delay=1.0)
+    s.required_ppe.mask = False
+    eng = ComplianceEngine(s)
+    a = [person(PERSON_A, 1), item("NO-Hardhat", HEAD_A), item("Safety Vest", TORSO_A)]
+    b = [person(PERSON_B, 2), item("NO-Hardhat", HEAD_B), item("Safety Vest", TORSO_B)]
+    ev = _events(_frames(eng, a, 0, 2)) + _events(_frames(eng, b, 2, 4))
+    assert len([e for e in ev if e.kind == "opened"]) == 2
+
+
+def test_helmet_just_above_a_shoulders_down_person_box_is_assigned():
+    torso_only = (190, 156, 386, 400)  # close to the camera the model drops the head
+    obs = associate([person(torso_only, 1), item("Hardhat", (293, 53, 367, 111))])
+    assert obs[0].items[PPEItem.HELMET] is ItemStatus.WORN
+    # a helmet far above, or off to the side, is not
+    obs = associate([person(torso_only, 1), item("Hardhat", (293, -100, 367, -40))])
+    assert obs[0].items[PPEItem.HELMET] is ItemStatus.UNKNOWN
+    obs = associate([person(torso_only, 1), item("Hardhat", (450, 90, 520, 150))])
+    assert obs[0].items[PPEItem.HELMET] is ItemStatus.UNKNOWN
