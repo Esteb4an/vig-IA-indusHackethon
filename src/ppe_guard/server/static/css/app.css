@@ -78,8 +78,8 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f6f8fa; --surface-3: rgba(15, 35, 60, 0.06); --raise: #ffffff;
-    --line: #d3dbe4; --line-soft: #e5eaf0;
+    --bg: #eef2f7; --surface: #ffffff; --surface-2: #f7f9fc; --surface-3: rgba(15, 35, 60, 0.06); --raise: #ffffff;
+    --line: #cfd8e3; --line-soft: #e2e8f0;
     --text: #0f1c2c; --text-2: #46566b; --muted: #6c7b8f;
     --hi: #ec6c12; --accent-text: #c2560a; --accent-soft: rgba(236, 108, 18, 0.1); --accent-line: rgba(236, 108, 18, 0.45);
     --red: #d63a32; --bad: #d63a32; --bad-text: #b8261f; --bad-soft: rgba(214, 58, 50, 0.08);
@@ -88,14 +88,19 @@
     --neutral-soft: rgba(15, 35, 60, 0.05); --grid: rgba(15, 35, 60, 0.08); --axis: rgba(15, 35, 60, 0.3);
     --s1: #1d6fd1; --s2: #ec6c12; --s3: #1c9a58; --s4: #8a5cd6;
     --seq-0: rgba(15, 35, 60, 0.05); --seq-1: #dde9f8; --seq-2: #b8d2f1; --seq-3: #88b3e6; --seq-4: #5590d7; --seq-5: #2c71c6; --seq-6: #1b55a0; --seq-7: #0f376e;
-    --shadow: 0 1px 2px rgba(15, 35, 60, 0.06); --shadow-lg: 0 24px 64px rgba(15, 35, 60, 0.18); --offset: 0 1px 2px rgba(15, 35, 60, 0.12);
-    --side-bg: #ffffff; --side-text: #1a2535; --side-muted: #6c7b8f;
+    --shadow: 0 1px 2px rgba(15, 35, 60, 0.05), 0 4px 14px rgba(15, 35, 60, 0.05); --shadow-lg: 0 24px 64px rgba(15, 35, 60, 0.18); --offset: 0 1px 2px rgba(15, 35, 60, 0.12);
+    --side-bg: #0d1b2c; --side-line: #1c2c40; --side-text: #dbe4ee; --side-muted: #8494a9;
   }
+  :root:not([data-theme="dark"]) .statusbar { background: color-mix(in srgb, var(--surface) 88%, transparent); }
 }
+:root[data-theme="light"] .statusbar { background: color-mix(in srgb, var(--surface) 88%, transparent); }
+
+/* The sidebar is navy in both themes: keep dark-theme hover and status colours inside it. */
+.sidebar { --surface-3: rgba(140, 165, 195, 0.12); --neutral-soft: rgba(140, 165, 195, 0.08); --text: #e6ecf3; --bad-text: #ff8079; --muted: #8494a9; }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f6f8fa; --surface-3: rgba(15, 35, 60, 0.06); --raise: #ffffff;
-  --line: #d3dbe4; --line-soft: #e5eaf0;
+  --bg: #eef2f7; --surface: #ffffff; --surface-2: #f7f9fc; --surface-3: rgba(15, 35, 60, 0.06); --raise: #ffffff;
+  --line: #cfd8e3; --line-soft: #e2e8f0;
   --text: #0f1c2c; --text-2: #46566b; --muted: #6c7b8f;
   --hi: #ec6c12; --accent-text: #c2560a; --accent-soft: rgba(236, 108, 18, 0.1); --accent-line: rgba(236, 108, 18, 0.45);
   --red: #d63a32; --bad: #d63a32; --bad-text: #b8261f; --bad-soft: rgba(214, 58, 50, 0.08);
@@ -104,8 +109,8 @@
   --neutral-soft: rgba(15, 35, 60, 0.05); --grid: rgba(15, 35, 60, 0.08); --axis: rgba(15, 35, 60, 0.3);
   --s1: #1d6fd1; --s2: #ec6c12; --s3: #1c9a58; --s4: #8a5cd6;
   --seq-0: rgba(15, 35, 60, 0.05); --seq-1: #dde9f8; --seq-2: #b8d2f1; --seq-3: #88b3e6; --seq-4: #5590d7; --seq-5: #2c71c6; --seq-6: #1b55a0; --seq-7: #0f376e;
-  --shadow: 0 1px 2px rgba(15, 35, 60, 0.06); --shadow-lg: 0 24px 64px rgba(15, 35, 60, 0.18); --offset: 0 1px 2px rgba(15, 35, 60, 0.12);
-  --side-bg: #ffffff; --side-text: #1a2535; --side-muted: #6c7b8f;
+  --shadow: 0 1px 2px rgba(15, 35, 60, 0.05), 0 4px 14px rgba(15, 35, 60, 0.05); --shadow-lg: 0 24px 64px rgba(15, 35, 60, 0.18); --offset: 0 1px 2px rgba(15, 35, 60, 0.12);
+  --side-bg: #0d1b2c; --side-line: #1c2c40; --side-text: #dbe4ee; --side-muted: #8494a9;
 }
 
 /* ---- base ---------------------------------------------------------------------------------------- */
@@ -659,7 +664,7 @@ dl.meta dt:last-of-type, dl.meta dd:last-of-type { border-bottom: 0; }
 .head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .emerg-filters-card { margin-bottom: 14px; }
-.emerg-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 4px 0; align-items: end; }
+.emerg-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 14px 16px; align-items: end; }
 
 .emerg-results-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
 .emerg-summary { display: flex; gap: 8px; flex-wrap: wrap; }
