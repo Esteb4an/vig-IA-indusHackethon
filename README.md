@@ -46,7 +46,7 @@ Sistema de vigilancia industrial con inteligencia artificial. Detecta en tiempo 
 
 ## Instalación
 
-```bash
+```bash 
 # Crear entorno virtual
 python -m venv ppe-env311
 ppe-env311\Scripts\Activate.ps1   # Windows
