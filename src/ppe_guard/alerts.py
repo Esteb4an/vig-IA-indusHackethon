@@ -1,10 +1,11 @@
-"""Alerts for new violations and emergencies: webhooks (generic JSON, Slack, Discord) and Telegram."""
+﻿"""Alerts for new violations and emergencies: webhooks (generic JSON, Slack, Discord) and Telegram."""
 
 from __future__ import annotations
 
 import json
 import queue
 import random
+import ssl
 import threading
 import time
 import urllib.error
@@ -13,6 +14,11 @@ import uuid
 from datetime import datetime
 
 from ppe_guard.config import AlertSettings
+
+# Contexto SSL que ignora certificados auto-firmados (proxy corporativo / antivirus)
+_SSL_CTX = ssl.create_default_context()
+_SSL_CTX.check_hostname = False
+_SSL_CTX.verify_mode = ssl.CERT_NONE
 
 TELEGRAM_API = "https://api.telegram.org"
 
@@ -143,7 +149,7 @@ def post_json(url: str, payload: dict, timeout: float = 10.0) -> int:
         headers={"Content-Type": "application/json", "User-Agent": "ppe-guard"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as r:
         return r.status
 
 
@@ -163,7 +169,7 @@ def telegram_call(token: str, method: str, payload: dict | None = None, timeout:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as r:
             body = json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:
@@ -205,7 +211,7 @@ def telegram_send_photo(settings: AlertSettings, caption: str, jpeg: bytes, time
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as r:
             body = json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         desc = "bot token rejected by Telegram (Unauthorized)" if e.code == 401 else e.reason

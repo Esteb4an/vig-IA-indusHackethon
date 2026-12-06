@@ -512,14 +512,26 @@ class Storage:
     def audio_clip_path(self, filename: str) -> Path | None:
         return self._safe(self.audio_clip_dir, filename)
 
-    def list_emergencies(self, limit: int = 100, offset: int = 0,
-                         acknowledged: bool | None = None) -> dict:
+    def list_emergencies(self, limit: int = 25, offset: int = 0,
+                         acknowledged: bool | None = None,
+                         kind: str | None = None,
+                         since: float | None = None,
+                         until: float | None = None) -> dict:
         db = self._r()
         clauses = []
         args: list = []
         if acknowledged is not None:
             clauses.append("acknowledged = ?")
             args.append(int(acknowledged))
+        if kind:
+            clauses.append("kind = ?")
+            args.append(kind)
+        if since is not None:
+            clauses.append("started_at >= ?")
+            args.append(since)
+        if until is not None:
+            clauses.append("started_at <= ?")
+            args.append(until)
         where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         total = db.execute(f"SELECT COUNT(*) FROM emergencies{where}", args).fetchone()[0]
         rows = db.execute(

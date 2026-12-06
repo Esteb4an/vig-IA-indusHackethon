@@ -13,9 +13,15 @@ Ctx = Annotated[Context, Depends(ctx)]
 
 
 @router.get("/api/emergencies")
-def list_emergencies(c: Ctx, limit: int = 100, offset: int = 0,
-                     acknowledged: bool | None = None):
-    return c.storage.list_emergencies(limit=limit, offset=offset, acknowledged=acknowledged)
+def list_emergencies(c: Ctx, limit: int = 25, offset: int = 0,
+                     acknowledged: bool | None = None,
+                     kind: str | None = None,
+                     since: float | None = None,
+                     until: float | None = None):
+    return c.storage.list_emergencies(
+        limit=limit, offset=offset, acknowledged=acknowledged,
+        kind=kind, since=since, until=until
+    )
 
 
 @router.get("/api/emergencies/stats")
