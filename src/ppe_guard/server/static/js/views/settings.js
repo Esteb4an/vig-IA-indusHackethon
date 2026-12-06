@@ -102,6 +102,9 @@ function cameraDialog(cam, onSaved) {
       <div class="dialog-head"><h2>${isNew ? "Agregar cámara" : `Editar ${cam.name}`}</h2><button type="button" class="icon-btn" data-close aria-label="Cerrar">${icon("x")}</button></div>
       <div class="dialog-body stack">
         <label class="field">Nombre<input name="name" required maxlength="80" pattern=".*\\S.*" title="Escribe al menos una letra o dígito" placeholder="Puerta norte" value="${cam.name}"></label>
+        <label class="field">Área / ubicación<input name="area" maxlength="60" list="area-list" placeholder="Almacén 1" value="${cam.area || ""}">
+          <datalist id="area-list">${[1, 2, 3, 4, 5, 6].map((n) => html`<option value="Almacén ${n}">`)}</datalist>
+          <span class="hint">Las cámaras del mismo área dan la alerta de voz juntas, y Telegram muestra esta ubicación.</span></label>
         <label class="field">ID<input name="id" required pattern="[a-z0-9][a-z0-9_\\-]{0,39}" placeholder="puerta-norte" value="${cam.id}" ${isNew ? "" : raw("readonly")}><span class="hint">Letras minúsculas, dígitos, - y _. No se puede cambiar después.</span></label>
         <label class="field">Fuente<input name="source" required pattern=".*\\S.*" title="Escribe al menos una letra o dígito" placeholder="0, /videos/obra.mp4 o rtsp://user:pass@192.168.1.20/stream1" value="${cam.source}">
           <span class="hint"><b>0</b>, <b>1</b>… para webcams, ruta a un archivo de video, o URL <b>rtsp://</b> o <b>http://</b>.</span></label>
@@ -139,7 +142,7 @@ async function camerasPage(el) {
       ${cams.length ? html`<div class="table-wrap"><table class="table">
         <thead><tr><th>Nombre</th><th>Fuente</th><th>Estado</th><th>Zonas</th><th>Iniciar con el servidor</th><th></th></tr></thead>
         <tbody>${cams.map((c) => html`<tr data-id="${c.id}">
-          <td><b>${c.name}</b><br><span class="muted mono">${c.id}</span></td>
+          <td><b>${c.name}</b>${c.area ? html` <span class="pill">📍 ${c.area}</span>` : ""}<br><span class="muted mono">${c.id}</span></td>
           <td class="mono" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${c.source}">${c.source}</td>
           <td>${c.enabled ? statusPill(c.status) : html`<span class="pill">Desactivada</span>`}</td>
           <td><a href="#/cameras/${c.id}/zones">${c.zones.length ? `${c.zones.length} zona(s)` : "Agregar zonas"}</a></td>

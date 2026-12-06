@@ -14,7 +14,7 @@ from ppe_guard.alerts import AlertDispatcher
 from ppe_guard.compliance import ComplianceEngine, ViolationEvent
 from ppe_guard.config import CameraConfig, Settings
 from ppe_guard.detector import Detector, draw
-from ppe_guard.remote import PushCapture, hub, is_push_source
+from ppe_guard.remote import PushCapture, alert_box, hub, is_push_source
 from ppe_guard.storage import Storage
 from ppe_guard.video import ClipRecorder, ClipWriter
 
@@ -280,6 +280,14 @@ class CameraWorker:
         if self._clips is not None:
             self._clips.submit(clip, settings.recording.fps, settings.recording.max_width)
 
+    def _voice_targets(self) -> list[str]:
+        """Remote devices that play this camera's voice alerts: itself, if it is a phone or laptop,
+        and every phone or laptop registered in the same area (e.g. all of "Almacén 1")."""
+        area = (self.cfg.area or "").casefold()
+        return [c.id for c in self._get_settings().cameras
+                if is_push_source(c.source) and c.enabled
+                and (c.id == self.cfg.id or (area and (c.area or "").casefold() == area))]
+
     @staticmethod
     def _alert_details(record: dict, workers) -> dict:
         """Add what the AI saw to an alert: each item's status for this worker and who is in view."""
@@ -308,7 +316,11 @@ class CameraWorker:
                 if frame is not None:  # the annotated frame (boxes drawn) is the evidence photo
                     ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
                     photo = buf.tobytes() if ok else None
-                self._alerts.notify(self._alert_details(record, workers), photo=photo)
+                self._alerts.notify(self._alert_details({**record, "area": self.cfg.area}, workers),
+                                    photo=photo)
+                for target in self._voice_targets():  # phones/laptops that play the voice alert
+                    alert_box.add(target, v["kind"], v["missing"], v.get("zone_name"),
+                                  camera=self.cfg.name, area=self.cfg.area)
             else:
                 self._storage.update_violation(v)
                 if ev.kind == "closed":

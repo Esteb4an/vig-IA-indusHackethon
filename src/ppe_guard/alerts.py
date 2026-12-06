@@ -27,12 +27,16 @@ DEMO_AREAS = [f"Almacén {n}" for n in range(1, 7)]  # Almacén 1 … Almacén 6
 
 
 def _area(event: dict) -> str:
-    """Where it happened: a zone drawn on the camera if the person stands in one, else a random
-    demo area (Almacén 1-6), since the camera cannot tell the exact area by itself."""
-    areas = [a for a in event.get("areas") or [] if a]
-    if not areas and event.get("zone_name"):
-        areas = [event["zone_name"]]
-    return ", ".join(dict.fromkeys(areas)) or random.choice(DEMO_AREAS)
+    """Where it happened: the camera's area (chosen when it was connected, e.g. "Almacén 1"),
+    plus the zone drawn on the camera the person stands in; with neither, a random demo area."""
+    zones = [a for a in event.get("areas") or [] if a]
+    if not zones and event.get("zone_name"):
+        zones = [event["zone_name"]]
+    zone = ", ".join(dict.fromkeys(zones))
+    area = event.get("area")
+    if area:
+        return f"{area} · {zone}" if zone and zone.casefold() != area.casefold() else area
+    return zone or random.choice(DEMO_AREAS)
 
 
 def _equipment_lines(event: dict) -> list[str]:

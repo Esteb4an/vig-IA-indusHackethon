@@ -173,11 +173,21 @@ class CameraConfig(BaseModel):
     autostart: bool = Field(False, description="Start this camera when the server starts.")
     loop: bool = Field(True, description="Restart video files when they end.")
     zones: list[Zone] = Field(default_factory=list, description="PPE and no-entry zones (see below).")
+    area: Text | None = Field(
+        None, max_length=60,
+        description="Location in the company, e.g. 'Almacén 1'. Cameras in the same area share "
+                    "voice alerts, and Telegram alerts name it.",
+    )
 
     @field_validator("id")
     @classmethod
     def _check_id(cls, v: str) -> str:
         return _slug(v)
+
+    @field_validator("area", mode="before")
+    @classmethod
+    def _blank_area(cls, v):
+        return None if v is None or not str(v).strip() else v
 
     @field_validator("zones")
     @classmethod

@@ -16,8 +16,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ppe_guard.alerts import DEMO_AREAS
 from ppe_guard.config import CameraConfig
-from ppe_guard.remote import PUSH_PREFIX, decode_ok, hub, is_push_source, lan_ips, pairing_key
+from ppe_guard.remote import PUSH_PREFIX, alert_box, decode_ok, hub, is_push_source, lan_ips, pairing_key
 from ppe_guard.server.context import Context, ctx
 
 router = APIRouter()
@@ -39,6 +40,15 @@ def _remote_camera(c: Context, camera_id: str) -> CameraConfig | None:
 class Join(BaseModel):
     camera_id: str | None = Field(None, max_length=40, description="Number this device had before.")
     device: str | None = Field(None, max_length=120, description="Browser description, for the admin.")
+    area: str | None = Field(None, max_length=60, description="Location chosen on the page, e.g. Almacén 1.")
+
+
+@router.get("/api/remote/areas")
+def areas(c: Ctx, k: str | None = None):
+    """Locations to choose from on the /conectar page: Almacén 1-6 plus any already in use."""
+    _check_key(c, k)
+    used = [x.area for x in c.store.get().cameras if x.area]
+    return {"areas": list(dict.fromkeys([*DEMO_AREAS, *used]))}
 
 
 @router.post("/api/remote/register")
@@ -46,24 +56,32 @@ def register(body: Join, c: Ctx, k: str | None = None):
     """Give this device a camera ("Cámara N"), reusing its previous one, and start it."""
     _check_key(c, k)
     with _lock:
+        area = (body.area or "").strip() or None
         cfg = _remote_camera(c, body.camera_id) if body.camera_id else None
+        if cfg is not None and cfg.area != area:  # the device moved to another location
+            s = c.store.get()
+            s.cameras = [x.model_copy(update={"area": area}) if x.id == cfg.id else x for x in s.cameras]
+            c.cameras.sync(c.store.set(s).cameras)
+            cfg = _remote_camera(c, cfg.id)
         if cfg is None:
             s = c.store.get()
             used = {int(m.group(1)) for x in s.cameras if (m := _ID.match(x.id))}
             n = next(i for i in range(1, len(used) + 2) if i not in used)
             cfg = CameraConfig(id=f"remote-{n}", name=f"Cámara {n}", source=f"{PUSH_PREFIX}remote-{n}",
-                               autostart=False, loop=False)
+                               autostart=False, loop=False, area=area)
             s.cameras.append(cfg)
             c.cameras.sync(c.store.set(s).cameras)
     w = c.cameras.get(cfg.id)
     if w is not None and cfg.enabled and not w.running:
         w.start()
-    return {"camera_id": cfg.id, "name": cfg.name}
+    # alert_seq: alerts before this moment are not played when the device (re)connects
+    return {"camera_id": cfg.id, "name": cfg.name, "area": cfg.area, "alert_seq": alert_box.seq}
 
 
 @router.post("/api/remote/{camera_id}/frame")
-async def push_frame(camera_id: str, request: Request, c: Ctx, k: str | None = None):
-    """One JPEG frame from the device's camera (raw body, image/jpeg)."""
+async def push_frame(camera_id: str, request: Request, c: Ctx, k: str | None = None, a: int = 0):
+    """One JPEG frame from the device's camera (raw body, image/jpeg). The reply carries the
+    violations opened on this camera after alert ``a``, so the device can play the voice alert."""
     _check_key(c, k)
     cfg = _remote_camera(c, camera_id)
     if cfg is None:
@@ -76,7 +94,8 @@ async def push_frame(camera_id: str, request: Request, c: Ctx, k: str | None = N
     # After a server restart the phone keeps sending: start it again, unless someone pressed Stop.
     if w is not None and cfg.enabled and not w.running and w.started_at is None:
         w.start()
-    return {"name": cfg.name, "status": w.status if w else "unknown"}
+    return {"name": cfg.name, "status": w.status if w else "unknown",
+            "alerts": alert_box.since(camera_id, a)}
 
 
 @router.get("/api/cameras-remote/link")
@@ -107,7 +126,7 @@ def link(request: Request, c: Ctx):
         "https": scheme == "https",
         "qr_svg": buf.getvalue().decode("utf-8"),
         "connected": [
-            {"id": x.id, "name": x.name, "last_seen": hub.last_seen(x.id)}
+            {"id": x.id, "name": x.name, "area": x.area, "last_seen": hub.last_seen(x.id)}
             for x in c.store.get().cameras if is_push_source(x.source)
         ],
     }

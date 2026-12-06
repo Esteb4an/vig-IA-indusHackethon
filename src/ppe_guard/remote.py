@@ -66,7 +66,41 @@ class FrameHub:
             self._frames.pop(cam_id, None)
 
 
+class AlertBox:
+    """Violations opened on each remote camera, so that device can play the voice alert."""
+
+    KEEP_SECONDS = 30.0
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._seq = 0
+        self._items: dict[str, list[dict]] = {}
+
+    def add(self, cam_id: str, kind: str, missing: list[str], zone: str | None = None,
+            camera: str | None = None, area: str | None = None) -> None:
+        """Queue an alert for device ``cam_id``; ``camera``/``area`` say where it was seen."""
+        now = time.time()
+        with self._lock:
+            self._seq += 1
+            items = [a for a in self._items.get(cam_id, []) if now - a["t"] < self.KEEP_SECONDS]
+            items.append({"seq": self._seq, "kind": kind, "missing": list(missing), "zone": zone,
+                          "camera": camera, "area": area, "t": now})
+            self._items[cam_id] = items[-20:]
+
+    def since(self, cam_id: str, after: int) -> list[dict]:
+        now = time.time()
+        with self._lock:
+            return [{k: v for k, v in a.items() if k != "t"} for a in self._items.get(cam_id, [])
+                    if a["seq"] > after and now - a["t"] < self.KEEP_SECONDS]
+
+    @property
+    def seq(self) -> int:
+        with self._lock:
+            return self._seq
+
+
 hub = FrameHub()
+alert_box = AlertBox()
 
 
 class PushCapture:

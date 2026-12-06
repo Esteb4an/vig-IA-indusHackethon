@@ -45,7 +45,7 @@ function camCard(c) {
         </a>
         <div class="cam-top">
           <span data-status>${statusPill(c.status)}</span>
-          <h3><a href="#/cameras/${c.id}">${c.name}</a></h3>
+          <h3><a href="#/cameras/${c.id}">${c.name}</a>${c.area ? html` <span class="cam-area">📍 ${c.area}</span>` : ""}</h3>
           <span class="fps" data-fps>${c.status === "running" ? `${c.fps} FPS` : ""}</span>
         </div>
       </div>

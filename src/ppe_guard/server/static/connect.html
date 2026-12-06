@@ -30,6 +30,16 @@
   .on .dot { background:var(--good); box-shadow:0 0 0 4px rgba(47,191,113,.2); }
   .err { color:var(--bad); } .err .dot { background:var(--bad); }
   .tips { margin-top:16px; font-size:13px; color:var(--muted); } .tips li { margin:4px 0; }
+  .area-tag { display:inline-block; margin-top:2px; padding:3px 10px; border-radius:999px; background:#1d2a3b;
+              color:var(--text); font-size:14px; }
+  input[type=text] { width:100%; font:inherit; border-radius:8px; padding:12px; border:1px solid var(--line);
+                     background:#0e1520; color:var(--text); margin-top:6px; }
+  .check { display:flex; align-items:center; gap:10px; margin:14px 0 0; font-size:14px; color:var(--text); }
+  .check input { width:20px; height:20px; accent-color:var(--hi); }
+  button.small { width:auto; padding:8px 12px; margin-top:8px; font-size:13px; }
+  .alarm { margin-top:12px; padding:12px 14px; border-radius:8px; background:#3a1310; border:1px solid var(--bad);
+           color:#ffd9d4; font-weight:700; font-size:17px; animation:blink 1s ease-in-out 3; }
+  @keyframes blink { 50% { background:#7a1d16; } }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -48,11 +58,15 @@
     <div id="assigned" hidden>
       <p style="margin:0">Conectado como</p>
       <div class="name" id="cam-name">Cámara</div>
+      <span class="area-tag" id="cam-area" hidden></span>
     </div>
 
     <video id="video" playsinline muted autoplay hidden></video>
 
     <div id="setup">
+      <label for="area">Ubicación en la empresa</label>
+      <select id="area"><option value="">Cargando…</option></select>
+      <input type="text" id="area-other" maxlength="60" placeholder="Ej.: Taller de soldadura" hidden>
       <label for="facing">Cámara a usar</label>
       <select id="facing">
         <option value="environment">Trasera (recomendada en celular)</option>
@@ -64,6 +78,9 @@
         <option value="960">Alta (necesita buen wifi)</option>
       </select>
     </div>
+    <label class="check"><input type="checkbox" id="voice" checked> Reproducir alertas de voz en este equipo</label>
+    <button id="test-sound" class="secondary small" type="button">🔊 Probar sonido</button>
+    <div class="alarm" id="alarm" hidden></div>
     <button id="go">Conectar cámara</button>
     <button id="stop" class="secondary" hidden>Desconectar</button>
 
@@ -74,6 +91,8 @@
     <li>Deja esta página abierta y la pantalla encendida mientras transmites.</li>
     <li>En celular, conéctalo al cargador y desactiva el bloqueo automático de pantalla.</li>
     <li>Debes estar en la misma red wifi que la computadora del panel.</li>
+    <li>Elige la ubicación: todas las cámaras de la misma ubicación (por ejemplo Almacén 1) dan la alerta de voz juntas.</li>
+    <li>Sube el volumen: si la IA ve a alguien sin casco, chaleco o barbijo frente a esta cámara, este equipo lo avisará en voz alta.</li>
   </ul>
 </main>
 
@@ -84,6 +103,63 @@
   const store = "vigia-remote-camera";
   const FPS = 6;
   let stream = null, running = false, wakeLock = null, camId = localStorage.getItem(store);
+  let alertSeq = 0;
+
+  // ---- voice alerts (same audios as the panel) ----
+  const SOUNDS = { helmet: "/static/sounds/sin_casco.mp3", vest: "/static/sounds/sin_chaleco.mp3",
+                   mask: "/static/sounds/sin_barbijo.mp3", complete: "/static/sounds/sin_epp_completo.mp3" };
+  const ITEM = { helmet: "casco", vest: "chaleco", mask: "barbijo" };
+  const players = {}, lastPlayed = {}, queue = [];
+  const COOLDOWN = 15000;
+  let playing = false, unlocked = false;
+  const voiceKey = "vigia-remote-voice";
+  $("voice").checked = localStorage.getItem(voiceKey) !== "off";
+  $("voice").addEventListener("change", () => localStorage.setItem(voiceKey, $("voice").checked ? "on" : "off"));
+
+  // Phones only play sound after a tap: "unlock" every audio during the Conectar/Probar tap.
+  function unlockAudio() {
+    if (unlocked) return;
+    for (const [k, src] of Object.entries(SOUNDS)) {
+      const a = new Audio(src); a.preload = "auto"; players[k] = a;
+      a.muted = true;
+      a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+    }
+    unlocked = true;
+  }
+  function playNext() {
+    if (playing || !queue.length) return;
+    const a = players[queue.shift()];
+    if (!a) return playNext();
+    playing = true;
+    a.currentTime = 0;
+    a.onended = a.onerror = () => { playing = false; playNext(); };
+    a.play().catch(() => { playing = false; playNext(); });
+  }
+  function soundFor(missing) {
+    if (!missing?.length) return null;
+    if (missing.length >= 2) return "complete";
+    return SOUNDS[missing[0]] ? missing[0] : null;
+  }
+  function onAlert(al) {
+    let text = al.kind === "zone"
+      ? `⛔ Ingreso a zona restringida${al.zone ? `: ${al.zone}` : ""}`
+      : `⚠️ Falta ${al.missing.map((m) => ITEM[m] || m).join(", ")}`;
+    // Alerts from another camera of the same area say where they were seen.
+    if (al.camera && al.camera !== $("cam-name").textContent) text += ` — ${al.camera}${al.area ? ` (${al.area})` : ""}`;
+    $("alarm").textContent = text; $("alarm").hidden = false;
+    clearTimeout(onAlert.t); onAlert.t = setTimeout(() => { $("alarm").hidden = true; }, 8000);
+    navigator.vibrate?.([300, 150, 300]);
+    const key = soundFor(al.missing);
+    if (!key || !$("voice").checked) return;
+    const now = Date.now();
+    if (lastPlayed[key] && now - lastPlayed[key] < COOLDOWN) return;
+    lastPlayed[key] = now;
+    queue.push(key); playNext();
+  }
+  $("test-sound").addEventListener("click", () => {
+    unlockAudio();
+    setTimeout(() => { queue.push("helmet"); playNext(); }, 150);
+  });
 
   function status(text, kind = "") {
     $("status").className = "status " + kind;
@@ -109,13 +185,41 @@
 
   async function register() {
     const device = navigator.userAgent.slice(0, 120);
-    const r = await post("/api/remote/register", JSON.stringify({ camera_id: camId, device }), "application/json");
+    const r = await post("/api/remote/register", JSON.stringify({ camera_id: camId, device, area: chosenArea() }), "application/json");
     camId = r.camera_id;
+    alertSeq = Math.max(alertSeq, r.alert_seq || 0);
     localStorage.setItem(store, camId);
     $("cam-name").textContent = r.name;
+    $("cam-area").textContent = r.area ? `📍 ${r.area}` : "";
+    $("cam-area").hidden = !r.area;
     $("assigned").hidden = false; $("intro").hidden = true;
     return r;
   }
+
+  // ---- location (area) in the company: cameras of the same area share voice alerts ----
+  const areaKey = "vigia-remote-area";
+  const OTHER = "__other__";
+  function chosenArea() {
+    const v = $("area").value;
+    return (v === OTHER ? $("area-other").value : v).trim();
+  }
+  async function loadAreas() {
+    let list = [];
+    try { list = (await (await fetch(`/api/remote/areas?k=${encodeURIComponent(key)}`)).json()).areas || []; } catch {}
+    const saved = localStorage.getItem(areaKey) || "";
+    if (saved && !list.includes(saved)) list.push(saved);
+    const sel = $("area");
+    sel.innerHTML = "";
+    sel.append(new Option("Sin ubicación", ""));
+    for (const a of list) sel.append(new Option(a, a));
+    sel.append(new Option("Otra ubicación…", OTHER));
+    sel.value = saved || (list[0] ?? "");
+  }
+  $("area").addEventListener("change", () => {
+    $("area-other").hidden = $("area").value !== OTHER;
+    if ($("area").value === OTHER) $("area-other").focus();
+  });
+  if (key) loadAreas();
 
   async function keepAwake() {
     try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
@@ -125,6 +229,9 @@
   });
 
   async function start() {
+    unlockAudio();  // must happen during the tap
+    if ($("area").value === OTHER && !chosenArea()) { $("area-other").focus(); return status("Escribe el nombre de la ubicación.", "err"); }
+    localStorage.setItem(areaKey, chosenArea());
     $("go").disabled = true;
     status("Pidiendo permiso para usar la cámara…");
     try {
@@ -160,8 +267,9 @@
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.72));
         try {
-          const r = await post(`/api/remote/${encodeURIComponent(camId)}/frame`, blob, "image/jpeg");
+          const r = await post(`/api/remote/${encodeURIComponent(camId)}/frame?a=${alertSeq}`, blob, "image/jpeg");
           fails = 0;
+          for (const al of r.alerts || []) { alertSeq = Math.max(alertSeq, al.seq); onAlert(al); }
           status(r.status === "running" ? "Transmitiendo · la IA está analizando" : "Transmitiendo · el panel está iniciando la cámara…", "on");
         } catch (e) {
           fails++;

@@ -683,3 +683,5 @@ dl.meta dt:last-of-type, dl.meta dd:last-of-type { border-bottom: 0; }
 .audio-player { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 .audio-player audio { height: 32px; flex: 1; min-width: 200px; max-width: 400px; accent-color: var(--hi); }
 .cam-view a { text-decoration: none; }
+
+.cam-top .cam-area { font-size: 12px; font-weight: 500; opacity: .85; margin-left: 4px; white-space: nowrap; }
