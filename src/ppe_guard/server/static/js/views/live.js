@@ -115,22 +115,38 @@ async function connectDialog() {
 
 export async function mount(main) {
   render(main, html`
-    <div class="page-head">
-      <div><div class="eyebrow">Monitor</div><h1>En vivo</h1><p>Cada cámara, sus trabajadores y lo que les falta, en tiempo real.</p></div>
-      <div class="actions">
-        <button class="btn" id="start-all">${icon("play", "ic-sm")}Iniciar todas</button>
-        <button class="btn danger" id="stop-all">${icon("stop", "ic-sm")}Detener todas</button>
-        <button class="btn primary" id="connect-qr">${icon("scan", "ic-sm")}Conectar celular / laptop</button>
-        <a class="btn" href="#/settings/cameras">${icon("plus", "ic-sm")}Agregar cámara</a>
+    <div class="page-head live-head">
+      <div>
+        <div class="eyebrow">Monitor</div>
+        <h1>En vivo</h1>
+      </div>
+      <div class="actions live-actions">
+        <div class="btn-group">
+          <button class="btn primary" id="start-all">${icon("play", "ic-sm")}Iniciar todas</button>
+          <button class="btn danger" id="stop-all">${icon("stop", "ic-sm")}Detener todas</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn" id="connect-qr">${icon("scan", "ic-sm")}Conectar celular</button>
+          <a class="btn" href="#/settings/cameras">${icon("plus", "ic-sm")}Agregar cámara</a>
+        </div>
       </div>
     </div>
+
     <div class="kpis" id="kpis">${raw('<div class="card kpi skeleton" style="height:96px"></div>'.repeat(5))}</div>
-    <div class="live-layout">
-      <div class="cams" id="cams"></div>
-      <section class="card">
-        <div class="card-head"><h2>${icon("activity")}Eventos en vivo</h2><a class="small muted" href="#/violations">Todas las violaciones →</a></div>
-        <div class="feed" id="feed"><div class="empty small">Sin eventos aún.</div></div>
-      </section>
+
+    <div class="live-body">
+      <div class="live-cams-wrap">
+        <div class="cams" id="cams"></div>
+      </div>
+      <aside class="live-sidebar">
+        <section class="card live-feed-card">
+          <div class="card-head">
+            <h2>${icon("activity")}Eventos recientes</h2>
+            <a class="small muted" href="#/violations">Ver todas →</a>
+          </div>
+          <div class="feed" id="feed"><div class="empty small">Sin eventos aún.</div></div>
+        </section>
+      </aside>
     </div>`);
 
   let cams = [];

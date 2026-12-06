@@ -683,5 +683,19 @@ dl.meta dt:last-of-type, dl.meta dd:last-of-type { border-bottom: 0; }
 .audio-player { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 .audio-player audio { height: 32px; flex: 1; min-width: 200px; max-width: 400px; accent-color: var(--hi); }
 .cam-view a { text-decoration: none; }
-
 .cam-top .cam-area { font-size: 12px; font-weight: 500; opacity: .85; margin-left: 4px; white-space: nowrap; }
+
+/* ---- live view layout -------------------------------------------------------------------- */
+.live-head { align-items: flex-start; }
+.live-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.btn-group { display: flex; gap: 6px; }
+
+.live-body { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; margin-top: 16px; }
+@media (max-width: 1100px) { .live-body { grid-template-columns: 1fr; } .live-sidebar { display: none; } }
+
+.live-cams-wrap .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .live-cams-wrap .cams { grid-template-columns: 1fr; } }
+
+.live-sidebar { position: sticky; top: 12px; }
+.live-feed-card { display: flex; flex-direction: column; max-height: calc(100vh - 200px); }
+.live-feed-card .feed { flex: 1; overflow-y: auto; min-height: 0; }
