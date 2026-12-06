@@ -72,9 +72,9 @@ function feedItem(v, event) {
 
 function kpis(s) {
   return html`
-    ${kpi({ label: "Violaciones abiertas", value: s.ongoing, icon: "siren", alert: s.ongoing > 0, sub: `${s.violating_now} trabajador(es) ahora mismo` })}
-    ${kpi({ label: "Violaciones hoy", value: s.today, icon: "alert", sub: `${s.unacknowledged} pendientes de revisión` })}
-    ${kpi({ label: "Cumplimiento hoy", value: fmtPct(s.compliance_today), tone: rateClass(s.compliance_today), icon: "shield", sub: "tiempo monitorizado sin violación" })}
+    ${kpi({ label: "Infracciones abiertas", value: s.ongoing, icon: "siren", alert: s.ongoing > 0, sub: `${s.violating_now} trabajador(es) ahora mismo` })}
+    ${kpi({ label: "Infracciones hoy", value: s.today, icon: "alert", sub: `${s.unacknowledged} pendientes de revisión` })}
+    ${kpi({ label: "Cumplimiento hoy", value: fmtPct(s.compliance_today), tone: rateClass(s.compliance_today), icon: "shield", sub: "tiempo monitorizado sin infracción" })}
     ${kpi({ label: "Trabajadores en vista", value: s.workers_in_view, icon: "users", sub: "en cámaras activas" })}
     ${kpi({ label: "Cámaras en vivo", value: s.cameras_running, of: s.cameras_total, icon: "video", sub: s.alert_error ? "fallo en envío de alertas" : "streams activos" })}`;
 }
