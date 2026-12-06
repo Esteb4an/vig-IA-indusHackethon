@@ -1,4 +1,4 @@
-// Settings: general, cameras, detection rules, recording, alerts, security and system info.
+﻿// Settings: general, cameras, detection rules, recording, alerts, security and system info.
 import { $, api, confirmDialog, deepMerge, errorToast, fillForm, fmtBytes, html, icon, openDialog, raw, readForm, render, toast } from "../util.js";
 import { loadSettings, state } from "../store.js";
 import { statusPill } from "./live.js";
@@ -23,21 +23,21 @@ const PAGES = {
   general: () => formPage("General", "Detalles del sitio y cuánto tiempo se conservan los datos.", html`
     <div class="field-grid">
       <label class="field">Nombre del sitio<input name="general.site_name" maxlength="80" required pattern=".*\\S.*" title="Escribe al menos una letra o dígito"><span class="hint">Se muestra en el menú lateral, reportes y alertas.</span></label>
-      ${num("storage.retention_days", "Conservar violaciones (días)", 'min="0" max="3650" step="1"', "0 conserva todo. Las violaciones más antiguas se eliminan cada hora.")}
+      ${num("storage.retention_days", "Conservar Infracciones (días)", 'min="0" max="3650" step="1"', "0 conserva todo. Las Infracciones más antiguas se eliminan cada hora.")}
       ${num("analysis.max_upload_mb", "Tamaño máximo de subida para Analizar (MB)", 'min="1" max="10000" step="1"')}
       ${num("analysis.keep_jobs", "Resultados de análisis a conservar", 'min="1" max="500" step="1"')}
     </div>`),
-  detection: (models) => formPage("Detección y reglas de EPP", "Qué cuenta como violación y cómo corre el modelo. Los cambios se aplican a las cámaras activas en un segundo, excepto el modelo, que requiere reiniciar la cámara.", html`
+  detection: (models) => formPage("Detección y reglas de EPP", "Qué cuenta como Infracción y cómo corre el modelo. Los cambios se aplican a las cámaras activas en un segundo, excepto el modelo, que requiere reiniciar la cámara.", html`
     <h3>EPP requerido</h3>
     <div class="row" style="gap:26px">${check("compliance.required_ppe.helmet", raw('<span class="row-tight" style="gap:8px"><svg class="sign"><use href="#i-sign-helmet"/></svg>Casco</span>'))}${check("compliance.required_ppe.vest", raw('<span class="row-tight" style="gap:8px"><svg class="sign"><use href="#i-sign-vest"/></svg>Chaleco</span>'))}${check("compliance.required_ppe.mask", raw('<span class="row-tight" style="gap:8px"><svg class="sign"><use href="#i-sign-mask"/></svg>Mascarilla</span>'))}</div>
     <p class="muted small">Las zonas EPP en una cámara pueden sobreescribir esto para su área.</p>
     <h3>Tiempos</h3>
     <div class="field-grid">
-      ${num("compliance.violation_delay", "Demora de violación (s)", 'min="0" max="60" step="any"', "Cuánto tiempo debe parecer que falta un elemento antes de abrir una violación.")}
-      ${num("compliance.clear_after", "Cerrar después de (s)", 'min="0" max="300" step="any"', "En cumplimiento este tiempo y la violación se cierra.")}
+      ${num("compliance.Infracción_delay", "Demora de Infracción (s)", 'min="0" max="60" step="any"', "Cuánto tiempo debe parecer que falta un elemento antes de abrir una Infracción.")}
+      ${num("compliance.clear_after", "Cerrar después de (s)", 'min="0" max="300" step="any"', "En cumplimiento este tiempo y la Infracción se cierra.")}
       ${num("compliance.lost_timeout", "Olvidar trabajador después de (s)", 'min="0.1" max="300" step="any"', "Fuera de vista este tiempo y el trabajador se descarta.")}
       ${num("compliance.snapshot_interval", "Captura cada (s)", 'min="1" max="3600" step="1"')}
-      ${num("compliance.max_snapshots", "Máx. capturas por violación", 'min="1" max="100" step="1"')}
+      ${num("compliance.max_snapshots", "Máx. capturas por Infracción", 'min="1" max="100" step="1"')}
       ${num("compliance.min_overlap", "Superposición para asignar EPP", 'min="0.05" max="1" step="any"', "Porcentaje del cuadro de EPP que debe estar dentro de la persona.")}
     </div>
     ${check("compliance.treat_unseen_as_missing", "Modo estricto", "Un elemento requerido que no se puede ver cuenta como faltante.")}
@@ -52,16 +52,19 @@ const PAGES = {
       <label class="field">Tracker<select name="detection.tracker"><option value="bytetrack.yaml">ByteTrack</option><option value="botsort.yaml">BoT-SORT</option></select></label>
       ${num("detection.max_fps", "FPS máx. por cámara", 'min="1" max="120" step="1"', "Limita el uso de GPU/CPU.")}
     </div>`),
-  recording: () => formPage("Grabación", "Clips de video cortos guardados con cada violación, junto a sus capturas.", html`
-    ${check("recording.clips", "Guardar un clip con cada violación", "Incluye unos segundos antes de que comenzara la violación.")}
-    <div class="field-grid">
+  recording: () => formPage("Grabación", "Clips de video cortos guardados con cada infracción, junto a sus capturas.", html`
+    ${check("recording.clips", "Guardar un clip con cada infracción", "Incluye unos segundos antes de que comenzara la infracción.")}
+    <div class="field-grid" id="recording-fields">
       ${num("recording.pre_seconds", "Segundos antes", 'min="0" max="30" step="1"')}
       ${num("recording.max_seconds", "Clip más largo (s)", 'min="2" max="120" step="1"')}
       ${num("recording.fps", "FPS del clip", 'min="1" max="30" step="1"')}
       ${num("recording.max_width", "Ancho del clip (px)", 'min="320" max="1920" step="16"')}
     </div>
+    <div class="notice info" id="clips-notice" hidden>
+      ${icon("info")} Para desactivar la grabación automática necesitas tener las <b>alertas de sonido activadas</b> en el dashboard (botón 🔔). Esto asegura que las infracciones sean notificadas de alguna forma.
+    </div>
     <p class="muted small" id="codec"></p>`),
-  alerts: () => formPage("Alertas", "Notifica cuando se abre una violación de EPP o una emergencia de audio: Telegram, Slack, Discord o cualquier webhook.", html`
+  alerts: () => formPage("Alertas", "Notifica cuando se abre una Infracción de EPP o una emergencia de audio: Telegram, Slack, Discord o cualquier webhook.", html`
     <section class="subsection">
       <header class="subsection-head"><h3>${icon("bell")}Telegram</h3><span class="pill" id="tg-state">No configurado</span></header>
       <ol class="steps">
@@ -154,7 +157,7 @@ async function camerasPage(el) {
       const cam = cams.find((c) => c.id === tr.dataset.id);
       $("[data-edit]", tr).addEventListener("click", () => cameraDialog(cam, draw));
       $("[data-del]", tr).addEventListener("click", async () => {
-        if (!(await confirmDialog(`¿Eliminar ${cam.name}?`, "La cámara y sus zonas se eliminan. Las violaciones registradas se conservan.", "Eliminar"))) return;
+        if (!(await confirmDialog(`¿Eliminar ${cam.name}?`, "La cámara y sus zonas se eliminan. Las Infracciones registradas se conservan.", "Eliminar"))) return;
         try { await api(`/api/cameras/${cam.id}`, { method: "DELETE" }); toast("Cámara eliminada"); draw(); } catch (err) { errorToast(err); }
       });
     });
@@ -258,9 +261,41 @@ export async function mount(main, [tab = "general"]) {
   if (tab === "recording") {
     api("/api/system").then((s) => {
       $("#codec", el).textContent = s.video_codec.playable
-        ? `Clips are saved as ${s.video_codec.mime} (${s.video_codec.fourcc}).`
-        : `This OpenCV build can only write ${s.video_codec.fourcc} video, which browsers cannot play; clips can still be downloaded.`;
+        ? `Los clips se guardan como ${s.video_codec.mime} (${s.video_codec.fourcc}).`
+        : `Este build de OpenCV solo puede escribir video ${s.video_codec.fourcc}, que los navegadores no pueden reproducir; los clips se pueden descargar igual.`;
     }).catch(() => {});
+
+    // Lógica: no permitir desactivar clips si las alertas de sonido están apagadas
+    const clipsCheck = form.elements["recording.clips"];
+    const notice = $("#clips-notice", el);
+    const fields = $("#recording-fields", el);
+
+    const updateClipsState = () => {
+      const soundOn = localStorage.getItem("ppe-sound-alerts") === "true";
+      if (!clipsCheck.checked && !soundOn) {
+        // Forzar reactivar — no se puede desactivar sin sonido
+        clipsCheck.checked = true;
+        notice.hidden = false;
+        fields.style.opacity = "1";
+      } else {
+        notice.hidden = clipsCheck.checked; // mostrar aviso solo si está desactivado
+        fields.style.opacity = clipsCheck.checked ? "1" : "0.4";
+        fields.style.pointerEvents = clipsCheck.checked ? "" : "none";
+      }
+    };
+
+    clipsCheck.addEventListener("change", () => {
+      const soundOn = localStorage.getItem("ppe-sound-alerts") === "true";
+      if (!clipsCheck.checked && !soundOn) {
+        clipsCheck.checked = true;
+        notice.hidden = false;
+        toast("Activa las alertas de sonido (🔔) antes de desactivar la grabación", "bad");
+        return;
+      }
+      updateClipsState();
+    });
+
+    updateClipsState();
   }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -268,7 +303,7 @@ export async function mount(main, [tab = "general"]) {
       const current = await api("/api/settings");
       await api("/api/settings", { method: "PUT", body: deepMerge(current, readForm(form)) });
       await loadSettings();
-      toast("Settings saved");
+      toast("Configuración guardada");
     } catch (err) { errorToast(err); }
   });
   $("#reset", el).addEventListener("click", fill);
@@ -277,8 +312,8 @@ export async function mount(main, [tab = "general"]) {
     const restore = html`<button type="button" class="btn ghost" id="defaults">Restore defaults</button>`;
     $("#reset", el).insertAdjacentHTML("afterend", restore.__raw);
     $("#defaults", el).addEventListener("click", async () => {
-      if (!(await confirmDialog("Restore default settings?", "Detection, rules, recording, alerts and storage go back to their defaults. Cameras and zones are kept.", "Restore", false))) return;
-      try { await api("/api/settings/reset", { method: "POST" }); await fill(); toast("Defaults restored"); } catch (err) { errorToast(err); }
+      if (!(await confirmDialog("¿Restaurar configuración por defecto?", "Detección, reglas, grabación, alertas y almacenamiento vuelven a sus valores por defecto. Las cámaras y zonas se conservan.", "Restaurar", false))) return;
+      try { await api("/api/settings/reset", { method: "POST" }); await fill(); toast("Valores por defecto restaurados"); } catch (err) { errorToast(err); }
     });
   }
   return () => {};

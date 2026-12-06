@@ -1,4 +1,4 @@
-// Violations: filterable, sortable list with bulk review, and a detail dialog.
+﻿// Infracciones: filterable, sortable list with bulk review, and a detail dialog.
 import { $, $$, api, confirmDialog, errorToast, fmtDuration, fmtTime, html, icon, missingBadges, openDialog, raw, render, toast, violationTitle, workerName } from "../util.js";
 import { bus, refreshBadge } from "../store.js";
 
@@ -30,7 +30,7 @@ export async function openViolation(id, { onChange } = {}) {
           <div class="strip" id="strip">${media.map((m, i) => m.type === "clip"
             ? html`<button data-m="${i}" title="Video clip"><span class="clip-tab">${icon("film")}</span></button>`
             : html`<button data-m="${i}" title="${fmtTime(m.t, { full: true, seconds: true })}"><img src="${m.src}" alt=""></button>`)}</div>
-          ${media.length ? "" : html`<p class="muted small">No snapshots were saved for this violation.</p>`}
+          ${media.length ? "" : html`<p class="muted small">No snapshots were saved for this Infracción.</p>`}
         </div>
         <div class="stack">
           <div class="row">${missingBadges(v)} ${statusPill(v)}</div>
@@ -84,7 +84,7 @@ export async function openViolation(id, { onChange } = {}) {
   });
   $("#del", d).addEventListener("click", async () => {
     d.close();
-    if (!(await confirmDialog("¿Eliminar violación?", "Las capturas y el clip también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
+    if (!(await confirmDialog("¿Eliminar Infracción?", "Las capturas y el clip también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
     try { await api(`/api/violations/${id}`, { method: "DELETE" }); toast("Eliminada"); refreshBadge(); onChange?.(); } catch (e) { errorToast(e); }
   });
 }
@@ -96,7 +96,7 @@ export async function mount(main, [openId], query) {
 
   render(main, html`
     <div class="page-head">
-      <div><div class="eyebrow">Monitor</div><h1>Violaciones</h1><p>Todas las violaciones de EPP y zonas restringidas, con capturas y clips. Revísalas para mantener un registro.</p></div>
+      <div><div class="eyebrow">Monitor</div><h1>Infracciones</h1><p>Todas las Infracciones de EPP y zonas restringidas, con capturas y clips. Revísalas para mantener un registro.</p></div>
       <div class="actions"><a class="btn" id="export" href="#">${icon("download", "ic-sm")}Exportar CSV</a></div>
     </div>
     <section class="card">
@@ -157,7 +157,7 @@ export async function mount(main, [openId], query) {
         <td>${fmtTime(v.started_at, { full: true })}</td>
         <td class="num">${fmtDuration(v.duration)}</td>
         <td>${statusPill(v)}</td>
-      </tr>`)}` : html`<tr><td colspan="8"><div class="empty">${icon("check")}<h3>No violations</h3><p>Nothing matches these filters.</p></div></td></tr>`);
+      </tr>`)}` : html`<tr><td colspan="8"><div class="empty">${icon("check")}<h3>No Infracciones</h3><p>Nothing matches these filters.</p></div></td></tr>`);
     const from = data.total ? f.page * PAGE + 1 : 0;
     $("#count", main).textContent = `${from}–${f.page * PAGE + items.length} of ${data.total.toLocaleString()}`;
     $("#prev", main).disabled = f.page === 0;
@@ -191,10 +191,10 @@ export async function mount(main, [openId], query) {
     const b = e.target.closest("[data-bulk]");
     if (!b) return;
     const action = b.dataset.bulk;
-    if (action === "delete" && !(await confirmDialog(`¿Eliminar ${selected.size} violación(es)?`, "Sus capturas y clips también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
+    if (action === "delete" && !(await confirmDialog(`¿Eliminar ${selected.size} Infracción(es)?`, "Sus capturas y clips también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
     try {
       const r = await api("/api/violations/bulk", { method: "POST", body: { ids: [...selected], action } });
-      toast(`${r.affected} violación(es) actualizada(s)`);
+      toast(`${r.affected} Infracción(es) actualizada(s)`);
       selected.clear();
       refreshBadge();
       load();

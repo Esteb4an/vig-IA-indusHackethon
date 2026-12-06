@@ -1,4 +1,4 @@
-// Analyze: upload a photo or a video and get a verdict for every worker.
+﻿// Analyze: upload a photo or a video and get a verdict for every worker.
 import { $, api, confirmDialog, errorToast, fmtDuration, fmtPct, fmtTime, html, icon, ITEM_LABEL, kpi, render, STATE_LABEL, toast, workerName } from "../util.js";
 import { bus } from "../store.js";
 
@@ -9,8 +9,8 @@ function jobRow(j, selected) {
   const [cls, label] = STATUS[j.status] || ["", j.status];
   const summary = j.status === "done" && j.result
     ? j.kind === "image"
-      ? `${j.result.counts.workers} trabajador(es), ${j.result.counts.violations} violación(es)`
-      : `${fmtDuration(j.result.duration)} · ${j.result.violations.length} violation(s)`
+      ? `${j.result.counts.workers} trabajador(es), ${j.result.counts.Infracciones} Infracción(es)`
+      : `${fmtDuration(j.result.duration)} · ${j.result.Infracciones.length} Infracción(s)`
     : j.status === "failed" ? j.error : "";
   return html`<div class="job ${selected ? "selected" : ""}" data-job="${j.id}">
     ${icon(j.kind === "image" ? "image" : "film")}
@@ -31,10 +31,10 @@ function itemsCell(w) {
 function imageResult(j) {
   const r = j.result;
   const workers = r.workers.filter((w) => !w.synthetic || w.state === "violation");
-  const verdict = r.counts.violations
-    ? html`<div class="notice bad">${icon("alert")}<span><b>${r.counts.violations} trabajador(es) sin EPP requerido.</b> Requerido: ${r.required.map((i) => ITEM_LABEL[i]).join(", ")}.</span></div>`
+  const verdict = r.counts.Infracciones
+    ? html`<div class="notice bad">${icon("alert")}<span><b>${r.counts.Infracciones} trabajador(es) sin EPP requerido.</b> Requerido: ${r.required.map((i) => ITEM_LABEL[i]).join(", ")}.</span></div>`
     : r.counts.workers
-      ? html`<div class="notice info">${icon("check")}<span><b>Sin violaciones.</b> ${r.counts.unknown ? `${r.counts.unknown} trabajador(es) con un elemento no visible.` : "Todos los trabajadores llevan el EPP requerido."}</span></div>`
+      ? html`<div class="notice info">${icon("check")}<span><b>Sin Infracciones.</b> ${r.counts.unknown ? `${r.counts.unknown} trabajador(es) con un elemento no visible.` : "Todos los trabajadores llevan el EPP requerido."}</span></div>`
       : html`<div class="notice info">${icon("image")}<span>No se detectaron trabajadores en esta imagen.</span></div>`;
   return html`
     <div class="stack">
@@ -55,7 +55,7 @@ function videoResult(j) {
   return html`
     <div class="stack">
       <div class="kpis" style="margin:0">
-        ${kpi({ label: "Violaciones", value: r.violations.length, icon: "alert", alert: r.violations.length > 0, sub: `${r.workers_seen} trabajador(es) seguidos` })}
+        ${kpi({ label: "Infracciones", value: r.Infracciones.length, icon: "alert", alert: r.Infracciones.length > 0, sub: `${r.workers_seen} trabajador(es) seguidos` })}
         ${kpi({ label: "Tasa de cumplimiento", value: fmtPct(r.compliance_rate), icon: "shield", sub: "del tiempo del trabajador" })}
         ${kpi({ label: "Video", value: fmtDuration(r.duration), icon: "film", sub: `${r.frames} frames a ${r.fps} fps` })}
         ${kpi({ label: "Procesamiento", value: r.processing_fps, icon: "gauge", sub: `frames por segundo · ${r.weights}` })}
@@ -64,21 +64,21 @@ function videoResult(j) {
         ? html`<div class="media-main"><video id="player" src="/analysis/${j.id}/${r.video}" controls playsinline preload="metadata"></video></div>`
         : html`<div class="notice">This OpenCV build cannot write a browser-playable video. Download the result to watch it.</div>`}
       <div>
-        <div class="timeline" id="timeline" title="Violations over the video">
-          ${r.violations.map((v) => html`<span class="seg ${v.kind === "zone" ? "zone" : ""}" data-t="${v.start}" style="left:${(v.start / dur) * 100}%;width:${(((v.end ?? r.duration) - v.start) / dur) * 100}%" title="${v.kind === "zone" ? `In ${v.zone}` : `Missing ${v.missing.map((m) => ITEM_LABEL[m]).join(", ")}`} at ${fmtDuration(v.start)}"></span>`)}
+        <div class="timeline" id="timeline" title="Infracciones over the video">
+          ${r.Infracciones.map((v) => html`<span class="seg ${v.kind === "zone" ? "zone" : ""}" data-t="${v.start}" style="left:${(v.start / dur) * 100}%;width:${(((v.end ?? r.duration) - v.start) / dur) * 100}%" title="${v.kind === "zone" ? `In ${v.zone}` : `Missing ${v.missing.map((m) => ITEM_LABEL[m]).join(", ")}`} at ${fmtDuration(v.start)}"></span>`)}
           <span class="head" id="head" style="left:0"></span>
         </div>
         <div class="row small muted"><span>0:00</span><span class="spacer"></span><span>${fmtDuration(r.duration)}</span></div>
       </div>
-      <section class="card"><div class="card-head"><h2>${icon("film")}Violaciones en este video</h2></div>
-        ${r.violations.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>En</th><th>Captura</th><th>Trabajador</th><th>Qué</th><th class="num">Duración</th></tr></thead>
-          <tbody>${r.violations.map((v) => html`<tr class="clickable" data-t="${v.start}">
+      <section class="card"><div class="card-head"><h2>${icon("film")}Infracciones en este video</h2></div>
+        ${r.Infracciones.length ? html`<div class="table-wrap"><table class="table"><thead><tr><th>En</th><th>Captura</th><th>Trabajador</th><th>Qué</th><th class="num">Duración</th></tr></thead>
+          <tbody>${r.Infracciones.map((v) => html`<tr class="clickable" data-t="${v.start}">
             <td class="mono">${fmtDuration(v.start)}</td>
             <td>${v.snapshot ? html`<img class="thumb" src="/analysis/${j.id}/${v.snapshot}" alt="" loading="lazy">` : ""}</td>
             <td>${workerName(v.worker)}</td>
             <td>${v.kind === "zone" ? html`<span class="pill warn">En ${v.zone}</span>` : v.missing.map((m) => html`<span class="pill bad">${ITEM_LABEL[m]}</span> `)}</td>
             <td class="num">${v.end === null ? "hasta el final" : fmtDuration(v.end - v.start)}</td></tr>`)}</tbody></table></div>`
-          : html`<div class="empty small">${icon("check")}<h3>Sin violaciones</h3></div>`}
+          : html`<div class="empty small">${icon("check")}<h3>Sin Infracciones</h3></div>`}
       </section>
       ${r.video ? html`<div class="row"><a class="btn" href="/analysis/${j.id}/${r.video}?download=1">${icon("download", "ic-sm")}Descargar video anotado</a></div>` : ""}
     </div>`;

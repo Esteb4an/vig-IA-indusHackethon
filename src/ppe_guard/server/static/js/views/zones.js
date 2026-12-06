@@ -1,4 +1,4 @@
-// Zone editor: draw PPE zones and no-entry zones on a camera image.
+﻿// Zone editor: draw PPE zones and no-entry zones on a camera image.
 import { $, $$, api, errorToast, esc, html, icon, ITEM_LABEL, raw, render, toast } from "../util.js";
 
 const W = 1000; // SVG units across the image; height follows the aspect ratio
@@ -22,7 +22,7 @@ export async function mount(main, [id]) {
     <a class="crumb" href="#/cameras/${cam.id}">${icon("back", "ic-sm")}${cam.name}</a>
     <div class="page-head">
       <div><div class="eyebrow">Detail · Zone plan</div><h1>Zones · ${cam.name}</h1>
-        <p>El EPP solo se verifica dentro de las <b>zonas EPP</b> (o en toda la imagen si no hay ninguna). Cualquiera que permanezca en una <b>zona restringida</b> genera una violación. La posición de un trabajador es donde están sus pies.</p></div>
+        <p>El EPP solo se verifica dentro de las <b>zonas EPP</b> (o en toda la imagen si no hay ninguna). Cualquiera que permanezca en una <b>zona restringida</b> genera una Infracción. La posición de un trabajador es donde están sus pies.</p></div>
       <div class="actions">
         <button class="btn" id="add-ppe">${icon("plus", "ic-sm")}Zona EPP</button>
         <button class="btn" id="add-restricted">${icon("plus", "ic-sm")}Zona restringida</button>
