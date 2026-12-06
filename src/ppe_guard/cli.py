@@ -39,8 +39,32 @@ def cmd_serve(a: argparse.Namespace) -> None:
     if a.host not in ("127.0.0.1", "localhost", "::1") and not app.state.ctx.auth.enabled:
         print("warning: no password is set, so anyone who can reach this address can use the "
               "dashboard. Set one with `ppe-guard password set` or PPE_GUARD_PASSWORD.", file=sys.stderr)
-    print(f"PPE Guard dashboard: http://{'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host}:{a.port}")
-    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+    local = 'localhost' if a.host in ('0.0.0.0', '127.0.0.1') else a.host
+    print(f"PPE Guard dashboard: http://{local}:{a.port}")
+    if not a.https:
+        uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+        return
+
+    # The dashboard stays on plain http (as always); a second, HTTPS port serves the same app for
+    # phones and laptops, because browsers only share a camera over HTTPS (or on localhost).
+    import asyncio
+
+    from ppe_guard.remote import ensure_certificate, lan_ips
+
+    cert, key = ensure_certificate(app.state.ctx.data_dir)
+    app.state.https_port = a.https_port
+    print(f"Phones and laptops (camera): https://{local}:{a.https_port}")
+    if a.host in ("0.0.0.0", "::"):
+        for ip in lan_ips():
+            print(f"  on the network: https://{ip}:{a.https_port}")
+    main = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_level="warning"))
+    tls = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.https_port, log_level="warning",
+                                        lifespan="off", ssl_certfile=str(cert), ssl_keyfile=str(key)))
+
+    async def both() -> None:
+        await asyncio.gather(main.serve(), tls.serve())
+
+    asyncio.run(both())
 
 
 # ---------------------------------------------------------------- password
@@ -330,6 +354,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("serve", help="run the web dashboard")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--https", action="store_true",
+                   help="Also serve HTTPS (self-signed) on --https-port, so phones and laptops on the "
+                        "network can send their camera (use with --host 0.0.0.0). The dashboard "
+                        "stays on http --port.")
+    s.add_argument("--https-port", type=int, default=8443, help="HTTPS port for --https (default 8443)")
     s.add_argument("--data-dir", help="where settings, the database and snapshots live (default ./data)")
     s.add_argument("--models-dir", help="where model weights are stored (default ./models)")
     s.add_argument("--no-autostart", action="store_true", help="don't start cameras marked autostart")

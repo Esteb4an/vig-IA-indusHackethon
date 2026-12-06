@@ -14,6 +14,7 @@ from ppe_guard.alerts import AlertDispatcher
 from ppe_guard.compliance import ComplianceEngine, ViolationEvent
 from ppe_guard.config import CameraConfig, Settings
 from ppe_guard.detector import Detector, draw
+from ppe_guard.remote import PushCapture, hub, is_push_source
 from ppe_guard.storage import Storage
 from ppe_guard.video import ClipRecorder, ClipWriter
 
@@ -33,6 +34,9 @@ def is_file_source(source: str) -> bool:
 
 def grab_frame(source: str, timeout: float = 8.0) -> np.ndarray | None:
     """Read one frame from a source (used to draw zones while a camera is stopped)."""
+    if is_push_source(source):  # a phone or laptop: its last frame, if it sent one
+        jpeg = hub.latest(source.strip().split(":", 1)[1])
+        return cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR) if jpeg else None
     result: list[np.ndarray | None] = [None]
 
     def _read() -> None:
@@ -144,6 +148,8 @@ class CameraWorker:
         self._publish({"type": "camera", "camera_id": self.cfg.id, "status": status, "error": error})
 
     def _open(self) -> cv2.VideoCapture:
+        if is_push_source(self.cfg.source):
+            return PushCapture(self.cfg.source)  # type: ignore[return-value]
         cap = cv2.VideoCapture(parse_source(self.cfg.source))
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         return cap
@@ -193,7 +199,8 @@ class CameraWorker:
                     cap.release()
                     if self._stop.wait(backoff):
                         break
-                    backoff = min(backoff * 2, 30.0)
+                    # A phone that comes back should show up again right away.
+                    backoff = min(backoff * 2, 1.0 if is_push_source(self.cfg.source) else 30.0)
                     cap = self._open()
                     if cap.isOpened():
                         self._set_status("running")

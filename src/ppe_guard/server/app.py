@@ -23,7 +23,8 @@ from ppe_guard.audio import AudioManager
 from ppe_guard.auth import COOKIE, AuthManager
 from ppe_guard.camera import CameraManager
 from ppe_guard.config import SettingsStore, default_data_dir
-from ppe_guard.server import api_analysis, api_audio, api_cameras, api_core, api_emergencies, api_violations
+from ppe_guard.server import (api_analysis, api_audio, api_cameras, api_core, api_emergencies, api_remote,
+                              api_violations)
 from ppe_guard.server.context import Broadcaster, Context
 from ppe_guard.storage import Storage
 from ppe_guard.video import ClipWriter
@@ -32,8 +33,9 @@ STATIC_DIR = Path(str(files("ppe_guard.server") / "static"))
 MAINTENANCE_SECONDS = 3600
 
 _PUBLIC_EXACT = {"/login", "/api/health", "/favicon.ico", "/api/auth/status", "/api/auth/login",
-                 "/api/auth/logout"}
-_PUBLIC_PREFIX = ("/static/",)
+                 "/api/auth/logout", "/conectar"}
+# /api/remote/ needs the pairing key from the QR link instead of a login (see api_remote).
+_PUBLIC_PREFIX = ("/static/", "/api/remote/")
 
 
 class AuthMiddleware:
@@ -143,7 +145,8 @@ def create_app(data_dir: Path | None = None, autostart: bool = True,
     app.state.store, app.state.storage, app.state.cameras = store, storage, cameras
     app.add_middleware(AuthMiddleware, auth=auth)
 
-    for r in (api_core.router, api_cameras.router, api_violations.router, api_analysis.router, api_audio.router, api_emergencies.router):
+    for r in (api_core.router, api_cameras.router, api_violations.router, api_analysis.router, api_audio.router,
+              api_emergencies.router, api_remote.router):
         app.include_router(r)
 
     @app.websocket("/ws")
@@ -165,6 +168,11 @@ def create_app(data_dir: Path | None = None, autostart: bool = True,
     @app.get("/login", include_in_schema=False)
     def login_page():
         return FileResponse(STATIC_DIR / "login.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/conectar", include_in_schema=False)
+    def connect_page():
+        """Page a phone or laptop opens (from the QR) to send its camera."""
+        return FileResponse(STATIC_DIR / "connect.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():

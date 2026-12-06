@@ -27,6 +27,8 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "python-multipart>=0.0.18",
+    "segno>=1.6",          # QR code to connect phones and laptops as cameras
+    "cryptography>=42",    # self-signed certificate for --https (browsers need it to share a camera)
 ]
 
 [project.optional-dependencies]

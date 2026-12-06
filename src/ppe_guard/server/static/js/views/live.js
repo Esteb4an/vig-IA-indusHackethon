@@ -1,5 +1,5 @@
 // Live: KPIs, every camera with its stream and workers, and the event feed.
-import { $, $$, api, errorToast, fmtPct, fmtTime, html, icon, ITEM_LABEL, kpi, raw, rateClass, render, violationTitle, workerName } from "../util.js";
+import { $, $$, api, errorToast, fmtPct, fmtTime, html, icon, ITEM_LABEL, kpi, openDialog, raw, rateClass, render, violationTitle, workerName } from "../util.js";
 import { bus } from "../store.js";
 
 const STATUS = {
@@ -29,7 +29,7 @@ export function workersFoot(workers) {
   return html`${real.slice(0, 12).map(workerChip)}${real.length > 12 ? html`<span class="muted">+${real.length - 12} más</span>` : ""}`;
 }
 
-export const sourceLabel = (src) => (src.match(/^\d+$/) ? `Webcam ${src}` : src.split(/[\\/]/).pop());
+export const sourceLabel = (src) => (src.match(/^\d+$/) ? `Webcam ${src}` : src.startsWith("push:") ? "Celular / laptop remoto" : src.split(/[\\/]/).pop());
 
 function camCard(c) {
   const running = c.status === "running" || c.status === "reconnecting" || c.status === "starting";
@@ -79,6 +79,40 @@ function kpis(s) {
     ${kpi({ label: "Cámaras en vivo", value: s.cameras_running, of: s.cameras_total, icon: "video", sub: s.alert_error ? "fallo en envío de alertas" : "streams activos" })}`;
 }
 
+// QR that phones and laptops on the same wifi scan to send their camera (page /conectar).
+async function connectDialog() {
+  const r = await api("/api/cameras-remote/link");
+  const warn = !r.https
+    ? html`<p class="small" style="color:var(--warn,#e0a526);margin-top:10px">⚠️ El servidor está en <b>http</b>: los celulares no podrán usar la cámara.
+        Reinícialo con <code>--host 0.0.0.0 --https</code>.</p>` : "";
+  const d = openDialog(html`
+    <div class="dialog-head"><h2>${icon("scan")}Conectar celular o laptop</h2></div>
+    <div class="dialog-body">
+      ${r.url ? html`
+        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+          <div style="background:#fff;border-radius:8px;padding:6px;line-height:0;width:220px">${raw(r.qr_svg.replace("<svg", '<svg style="width:100%;height:auto"'))}</div>
+          <div style="flex:1;min-width:220px">
+            <ol class="steps" style="margin-top:0">
+              <li>Conecta el celular o la laptop al <b>mismo wifi</b> que esta computadora.</li>
+              <li><b>Celular:</b> escanea el QR con la cámara.<br><b>Laptop:</b> abre la dirección de abajo en Chrome o Edge.</li>
+              <li>Si aparece "conexión no segura", pulsa <b>Avanzado → Continuar</b> (solo la primera vez).</li>
+              <li>Pulsa <b>Conectar cámara</b> y <b>Permitir</b>. Aparecerá aquí como <b>Cámara 1, 2, 3…</b></li>
+            </ol>
+          </div>
+        </div>
+        <label class="small muted" style="display:block;margin-top:12px">Dirección para laptops</label>
+        <div class="row" style="gap:8px"><input id="qr-url" readonly value="${r.url}" style="flex:1"><button class="btn" id="qr-copy">Copiar</button></div>
+        ${r.urls.length > 1 ? html`<p class="small muted" style="margin-top:6px">Si no conecta, prueba con otra dirección de esta PC:${r.urls.slice(1).map((u) => html`<br><code>${u}</code>`)}</p>` : ""}
+        ${warn}`
+      : html`<p>No se encontró una red. Conecta esta computadora al wifi y vuelve a abrir esta ventana.</p>`}
+    </div>
+    <div class="dialog-foot"><button class="btn primary" data-close>Listo</button></div>`);
+  $("#qr-copy", d)?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(r.url); $("#qr-copy", d).textContent = "Copiado ✓"; }
+    catch { $("#qr-url", d).select(); }
+  });
+}
+
 export async function mount(main) {
   render(main, html`
     <div class="page-head">
@@ -86,6 +120,7 @@ export async function mount(main) {
       <div class="actions">
         <button class="btn" id="start-all">${icon("play", "ic-sm")}Iniciar todas</button>
         <button class="btn danger" id="stop-all">${icon("stop", "ic-sm")}Detener todas</button>
+        <button class="btn primary" id="connect-qr">${icon("scan", "ic-sm")}Conectar celular / laptop</button>
         <a class="btn" href="#/settings/cameras">${icon("plus", "ic-sm")}Agregar cámara</a>
       </div>
     </div>
@@ -138,6 +173,8 @@ export async function mount(main) {
     loadCams();
   });
 
+  $("#connect-qr", main).addEventListener("click", () => connectDialog().catch(errorToast));
+
   const feed = $("#feed", main);
   const addFeed = (v, event) => {
     if (feed.querySelector(".empty")) feed.innerHTML = "";
@@ -162,7 +199,7 @@ export async function mount(main) {
       card.classList.toggle("alarm", m.violating);
     } else if (m.type === "camera") {
       const c = cams.find((x) => x.id === m.camera_id);
-      if (c && c.status !== m.status) loadCams();
+      if (!c || c.status !== m.status) loadCams();  // a new phone or laptop shows up on its own
     } else if (m.type === "violation" && m.event !== "updated") {
       addFeed(m.violation, m.event);
       loadStats();
