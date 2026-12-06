@@ -8,6 +8,7 @@ version = "2.0.1"
 description = "Real-time PPE compliance monitoring for construction sites: YOLO detection, per-worker tracking, violation logging and alerts."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Izeno" }]
 requires-python = ">=3.10"
 keywords = ["ppe", "ppe-detection", "construction-safety", "yolo", "object-detection", "computer-vision", "tracking", "fastapi"]
@@ -49,7 +50,7 @@ Issues = "https://github.com/VoxDroid/ppe-guard/issues"
 packages = ["src/ppe_guard"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/ppe_guard", "tests", "training/data.yaml", "README.md"]
+include = ["src/ppe_guard", "tests", "training/data.yaml", "README.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
