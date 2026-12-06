@@ -643,6 +643,10 @@ dl.meta dt:last-of-type, dl.meta dd:last-of-type { border-bottom: 0; }
 .toggle-switch input:checked + .toggle-slider { background: var(--good-soft); border-color: var(--good); }
 .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); background: var(--good); }
 
+/* ---- botón de sonido -------------------------------------------------------------------- */
+#sound-btn { transition: color .2s; }
+#sound-btn.sound-on { color: var(--good); }
+
 /* ---- emergencies view -------------------------------------------------------------------- */
 =======
 /* ---- emergencies view -------------------------------------------------------------------------------- */

@@ -12,6 +12,71 @@ import * as settings from "./views/settings.js";
 import * as audio from "./views/audio.js";
 import * as emergencies from "./views/emergencies.js";
 
+// ---- alertas de sonido PPE -------------------------------------------------------------------
+
+const SOUNDS = {
+  helmet:   new Audio("/static/sounds/sin_casco.mp3"),
+  vest:     new Audio("/static/sounds/sin_chaleco.mp3"),
+  mask:     new Audio("/static/sounds/sin_barbijo.mp3"),
+  complete: new Audio("/static/sounds/sin_epp_completo.mp3"),
+};
+
+// Precarga los archivos
+Object.values(SOUNDS).forEach(a => { a.preload = "auto"; a.load(); });
+
+let soundAlertsEnabled = false;
+try { soundAlertsEnabled = localStorage.getItem("ppe-sound-alerts") === "true"; } catch {}
+
+// Cola de reproducción: solo suena un audio a la vez
+let _soundPlaying = false;
+const _soundQueue = [];
+const _soundLastPlayed = {};   // key → timestamp, para cooldown por tipo
+const SOUND_COOLDOWN_MS = 15000; // 15 segundos por tipo antes de repetirlo
+
+function _playNext() {
+  if (_soundPlaying || _soundQueue.length === 0) return;
+  const audio = _soundQueue.shift();
+  _soundPlaying = true;
+  audio.currentTime = 0;
+  audio.play().catch(() => { _soundPlaying = false; _playNext(); });
+  audio.onended = () => { _soundPlaying = false; _playNext(); };
+}
+
+function setSoundAlerts(enabled) {
+  soundAlertsEnabled = enabled;
+  try { localStorage.setItem("ppe-sound-alerts", enabled); } catch {}
+  const btn = $("#sound-btn");
+  if (!btn) return;
+  btn.title = enabled ? "Alertas de sonido: ON" : "Alertas de sonido: OFF";
+  btn.classList.toggle("sound-on", enabled);
+  btn.querySelector("use").setAttribute("href", enabled ? "#i-bell" : "#i-bell-off");
+}
+
+function playViolationSound(missing) {
+  if (!soundAlertsEnabled || !missing?.length) return;
+
+  let key;
+  let sound;
+  if (missing.length >= 2) {
+    key = "complete"; sound = SOUNDS.complete;
+  } else if (missing[0] === "helmet") {
+    key = "helmet";   sound = SOUNDS.helmet;
+  } else if (missing[0] === "vest") {
+    key = "vest";     sound = SOUNDS.vest;
+  } else if (missing[0] === "mask") {
+    key = "mask";     sound = SOUNDS.mask;
+  }
+  if (!sound) return;
+
+  // Cooldown: no encolar el mismo sonido si se reprodujo hace menos de 15s
+  const now = Date.now();
+  if (_soundLastPlayed[key] && now - _soundLastPlayed[key] < SOUND_COOLDOWN_MS) return;
+  _soundLastPlayed[key] = now;
+
+  _soundQueue.push(sound);
+  _playNext();
+}
+
 // ---- live events -------------------------------------------------------------------------
 
 function setConn(ok, text) {
@@ -115,6 +180,11 @@ window.addEventListener("hashchange", route);
 
 (async function boot() {
   paintThemeIcon();
+
+  // Inicializa el botón de sonido con el estado guardado
+  setSoundAlerts(soundAlertsEnabled);
+  $("#sound-btn").addEventListener("click", () => setSoundAlerts(!soundAlertsEnabled));
+
   try {
     state.auth = await api("/api/auth/status");
     $("#logout-btn").hidden = !state.auth.enabled;
@@ -128,6 +198,10 @@ window.addEventListener("hashchange", route);
     if (m.type === "audio_event") {
       const b = $("#badge-emergencies");
       if (b) { b.hidden = false; b.textContent = parseInt(b.textContent || "0") + 1; }
+    }
+    // Reproducir sonido al abrir una violación de EPP
+    if (m.type === "violation" && m.event === "opened" && m.violation?.kind === "ppe") {
+      playViolationSound(m.violation.missing);
     }
   });
   const clock = () => {
