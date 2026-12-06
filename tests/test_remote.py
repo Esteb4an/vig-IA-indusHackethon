@@ -207,3 +207,15 @@ def test_phone_stream_opens_a_violation_and_the_area_hears_it(tmp_path, fake_det
         assert any(v["camera_id"] == sender["camera_id"] and v["missing"] == ["helmet"] for v in items)
         c.post(f"/api/cameras/{sender['camera_id']}/stop")
         c.post(f"/api/cameras/{heard['camera_id']}/stop")
+
+
+def test_public_base_url_for_hosted_servers(monkeypatch):
+    from ppe_guard.remote import public_base_url
+
+    monkeypatch.delenv("PPE_GUARD_PUBLIC_URL", raising=False)
+    monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
+    assert public_base_url() is None  # on a LAN the QR uses the computer's IP
+    assert public_base_url("http://localhost:8001") is None  # a phone can't reach localhost
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://vigia-industrial.onrender.com/")
+    assert public_base_url() == "https://vigia-industrial.onrender.com"
+    assert public_base_url("https://panel.example.com") == "https://panel.example.com"  # Settings win

@@ -18,7 +18,9 @@ from pydantic import BaseModel, Field
 
 from ppe_guard.alerts import DEMO_AREAS
 from ppe_guard.config import CameraConfig
-from ppe_guard.remote import PUSH_PREFIX, alert_box, decode_ok, hub, is_push_source, lan_ips, pairing_key
+from ppe_guard.remote import (
+    PUSH_PREFIX, alert_box, decode_ok, hub, is_push_source, lan_ips, pairing_key, public_base_url,
+)
 from ppe_guard.server.context import Context, ctx
 
 router = APIRouter()
@@ -114,8 +116,11 @@ def link(request: Request, c: Ctx):
         scheme = request.url.scheme
         port = request.url.port or (443 if scheme == "https" else 80)
     key = pairing_key(c.data_dir)
-    ips = lan_ips()
-    urls = [f"{scheme}://{ip}:{port}/conectar?k={key}" for ip in ips]
+    public = public_base_url(c.store.get().alerts.public_url)
+    if public:  # hosted (Render, a tunnel...): the LAN address means nothing to a phone
+        urls = [f"{public}/conectar?k={key}"]
+    else:
+        urls = [f"{scheme}://{ip}:{port}/conectar?k={key}" for ip in lan_ips()]
     buf = io.BytesIO()
     if urls:
         segno.make(urls[0], error="m").save(buf, kind="svg", scale=6, border=2, xmldecl=False,

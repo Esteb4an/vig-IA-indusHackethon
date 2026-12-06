@@ -8,6 +8,7 @@ detection, violations, clips and alerts work exactly as for any other camera.
 from __future__ import annotations
 
 import ipaddress
+import os
 import secrets
 import socket
 import threading
@@ -149,6 +150,19 @@ def pairing_key(data_dir: Path) -> str:
     key = secrets.token_urlsafe(18)
     p.write_text(key, encoding="utf-8")
     return key
+
+
+def public_base_url(configured: str | None = None) -> str | None:
+    """The address phones should use when the server is hosted, or ``None`` on a LAN.
+
+    In order: the dashboard address set in Settings → Alerts, ``PPE_GUARD_PUBLIC_URL``, and
+    ``RENDER_EXTERNAL_URL`` (set automatically by Render, e.g. https://vigia.onrender.com).
+    """
+    for v in (configured, os.environ.get("PPE_GUARD_PUBLIC_URL"), os.environ.get("RENDER_EXTERNAL_URL")):
+        v = (v or "").strip().rstrip("/")
+        if v and "localhost" not in v and "127.0.0.1" not in v:  # a local address can't be scanned
+            return v
+    return None
 
 
 def lan_ips() -> list[str]:

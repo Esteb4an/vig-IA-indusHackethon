@@ -1,0 +1,25 @@
+# Render Blueprint: Dashboard → New → Blueprint → pick this repository.
+# Render builds the Dockerfile, serves it over HTTPS at https://<name>.onrender.com and
+# redeploys on every push to main.
+services:
+  - type: web
+    name: vigia-industrial
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # The AI needs about 0.5 GB of memory on its own: the 512 MB plans (free, starter) run
+    # out of memory. "standard" has 2 GB.
+    plan: standard
+    region: virginia
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PPE_GUARD_PASSWORD   # dashboard login; Render asks for it when you create the service
+        sync: false
+      - key: TZ                   # reports and alerts use Bolivian days and hours
+        value: America/La_Paz
+    # Settings, the violation log, photos and clips. Without a disk they are lost on every
+    # deploy or restart.
+    disk:
+      name: vigia-data
+      mountPath: /data
+      sizeGB: 2

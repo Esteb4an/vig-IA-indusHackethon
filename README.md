@@ -106,6 +106,25 @@ ppe-guard serve --host 0.0.0.0
 
 ---
 
+## Desplegar en Render
+
+El repositorio trae `render.yaml`, así que Render configura todo solo:
+
+1. Entrar a [render.com](https://render.com) con la cuenta de GitHub que tiene acceso a este repositorio.
+2. **New → Blueprint** y elegir este repositorio.
+3. Escribir la contraseña del panel cuando la pida (`PPE_GUARD_PASSWORD`) y confirmar.
+4. Esperar el primer despliegue (10–15 min). El panel queda en `https://vigia-industrial.onrender.com`.
+
+Después, cada `git push` a `main` vuelve a desplegar solo.
+
+- **Plan:** `standard` (2 GB de RAM, de pago). La IA sola usa ~0,5 GB, así que los planes de 512 MB (free y starter) se quedan sin memoria.
+- **Disco** de 2 GB en `/data`: guarda la configuración, la bitácora, las fotos y los clips entre despliegues.
+- **Cámaras:** en un servidor en la nube no hay webcam. Se usan celulares o laptops con el QR de **En vivo** (el QR ya apunta a la dirección pública de Render) o cámaras IP con una URL `rtsp://` accesible desde internet.
+- **Telegram:** el token y el chat se configuran de nuevo en **Configuración → Alertas** del panel en Render.
+- En la nube no hay GPU: la IA corre en CPU y procesa menos cuadros por segundo que una laptop.
+
+---
+
 ## Clases que detecta el modelo
 
 | Clase | Descripción |
