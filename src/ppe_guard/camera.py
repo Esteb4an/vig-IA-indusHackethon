@@ -228,7 +228,7 @@ class CameraWorker:
                         for clip in recorder.push(time.time(), jpeg):
                             self._write_clip(clip, settings)
 
-                self._handle(result.events, annotated, recorder, settings)
+                self._handle(result.events, annotated, recorder, settings, result.workers)
 
                 if t0 - last_heartbeat > 5.0:  # keep last_seen of ongoing violations fresh
                     for v in engine.open_violations():
@@ -273,8 +273,22 @@ class CameraWorker:
         if self._clips is not None:
             self._clips.submit(clip, settings.recording.fps, settings.recording.max_width)
 
+    @staticmethod
+    def _alert_details(record: dict, workers) -> dict:
+        """Add what the AI saw to an alert: each item's status for this worker and who is in view."""
+        out = dict(record)
+        people = [w for w in workers or [] if not w.synthetic]
+        out["people_in_view"] = len(people)
+        out["people_violating"] = sum(1 for w in people if w.state.value == "violation")
+        me = next((w for w in workers or [] if w.key == record.get("worker_key")), None)
+        if me is not None:
+            out["items"] = {k.value: v.value for k, v in me.items.items()}
+            out["required"] = [r.value for r in me.required]
+            out["areas"] = list(me.zones)  # names of the zones the worker stands in
+        return out
+
     def _handle(self, events: list[ViolationEvent], frame, recorder: ClipRecorder,
-                settings: Settings) -> None:
+                settings: Settings, workers=None) -> None:
         now = time.time()
         for ev in events:
             v = ev.violation.to_dict()
@@ -283,7 +297,11 @@ class CameraWorker:
                 self._storage.open_violation(v, self.cfg.id, self.cfg.name)
                 if settings.recording.clips:
                     recorder.start(v["id"], now)
-                self._alerts.notify(record)
+                photo = None
+                if frame is not None:  # the annotated frame (boxes drawn) is the evidence photo
+                    ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                    photo = buf.tobytes() if ok else None
+                self._alerts.notify(self._alert_details(record, workers), photo=photo)
             else:
                 self._storage.update_violation(v)
                 if ev.kind == "closed":

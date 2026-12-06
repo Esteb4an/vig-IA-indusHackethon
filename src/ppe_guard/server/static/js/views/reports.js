@@ -1,5 +1,5 @@
 // Reports: a printable daily or weekly summary (Print → Save as PDF).
-import { $, api, errorToast, fmtDuration, fmtNum, fmtPct, fmtTime, html, icon, isoDate, ITEM_LABEL, kpi, render, violationTitle, workerName } from "../util.js";
+import { $, api, errorToast, fmtDuration, fmtNum, fmtPct, fmtTime, html, icon, isoDate, ITEM_LABEL, kpi, render, toast, violationTitle, workerName } from "../util.js";
 import { state } from "../store.js";
 import { stackedBars } from "../charts.js";
 
@@ -82,18 +82,22 @@ export async function mount(main) {
         <div class="seg" id="period"><button data-p="day">Día</button><button data-p="week">Semana</button></div>
         <input type="date" id="date" style="width:auto" value="${f.date}" max="${f.date}">
         <select id="cam" style="width:auto"><option value="">Todas las cámaras</option>${cams.map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select>
+        <button class="btn" id="tg-send" title="Envía un resumen de este reporte al chat de Telegram configurado">${icon("bell", "ic-sm")}Avisar por Telegram</button>
         <button class="btn primary" id="print">${icon("print", "ic-sm")}Imprimir / PDF</button>
       </div>
     </div>
     <div id="out"><div class="skeleton" style="height:400px"></div></div>`);
 
   let cleanup = null;
-  async function load() {
-    $("#period", main).querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.p === f.period));
+  function query() {
     const start = f.period === "week" ? isoDate(mondayOf(new Date(`${f.date}T00:00`))) : f.date;
     const p = new URLSearchParams({ start, days: f.period === "week" ? 7 : 1 });
     if (f.camera_id) p.set("camera_id", f.camera_id);
-    const r = await api(`/api/report?${p}`);
+    return p;
+  }
+  async function load() {
+    $("#period", main).querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.p === f.period));
+    const r = await api(`/api/report?${query()}`);
     cleanup?.();
     render($("#out", main), reportDoc(r, f, cams));
     if (r.days > 1) {
@@ -108,6 +112,14 @@ export async function mount(main) {
   $("#date", main).addEventListener("change", (e) => { if (e.target.value) { f.date = e.target.value; load().catch(errorToast); } });
   $("#cam", main).addEventListener("change", (e) => { f.camera_id = e.target.value; load().catch(errorToast); });
   $("#print", main).addEventListener("click", () => window.print());
+  $("#tg-send", main).addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await api(`/api/report/telegram?${query()}`, { method: "POST" });
+      toast("Aviso del reporte enviado a Telegram");
+    } catch (err) { errorToast(err); } finally { btn.disabled = false; }
+  });
   await load();
   return () => cleanup?.();
 }

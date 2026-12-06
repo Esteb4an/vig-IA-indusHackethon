@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
+from ppe_guard import alerts as alerts_mod
 from ppe_guard.server.context import Context, ctx
 
 router = APIRouter()
@@ -137,6 +138,31 @@ def report(
     camera_id: str | None = None,
 ):
     """Everything the printable report needs for one period."""
+    return _report_data(c, start, days, camera_id)
+
+
+@router.post("/api/report/telegram")
+def report_to_telegram(
+    c: Ctx,
+    start: date | None = None,
+    days: int = Query(1, ge=1, le=31),
+    camera_id: str | None = None,
+):
+    """Send a short summary of the report to the configured Telegram chat (a notice only)."""
+    s = c.store.get()
+    if not s.alerts.telegram_enabled:
+        raise HTTPException(400, "Telegram no está configurado: ve a Ajustes → Alertas")
+    data = _report_data(c, start, days, camera_id)
+    cam = next((x.name for x in s.cameras if x.id == camera_id), None) if camera_id else None
+    text = alerts_mod.report_text(data, s.general.site_name, cam, s.alerts.public_url)
+    try:
+        alerts_mod.telegram_send(s.alerts, text)
+    except alerts_mod.TelegramError as e:
+        raise HTTPException(502, str(e)) from e
+    return {"status": "sent"}
+
+
+def _report_data(c: Context, start: date | None, days: int, camera_id: str | None) -> dict:
     start = start or date.today()
     data = c.storage.analytics(start, days, camera_id)
     since = time.mktime(start.timetuple())
