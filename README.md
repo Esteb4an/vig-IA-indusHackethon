@@ -1,6 +1,6 @@
 # vig-IA-INDUSTRIAL
 
-Sistema de vigilancia industrial con inteligencia artificial. Detecta en tiempo real el uso de equipos de protección personal (EPP) y monitorea emergencias sonoras como gritos y explosiones.
+Sistema de vigilancia industrial con inteligencia artificial. Detecta en tiempo real el uso de equipos de protección personal (EPP), monitorea emergencias sonoras y emite alertas de voz por tipo de infracción.
 
 ---
 
@@ -9,10 +9,21 @@ Sistema de vigilancia industrial con inteligencia artificial. Detecta en tiempo 
 ### Detección visual de EPP
 - Detecta casco, chaleco de seguridad y mascarilla en tiempo real
 - Seguimiento por trabajador con ByteTrack — cada persona tiene su propio ID
-- Alertas de violación solo cuando el EPP lleva varios segundos faltando (sin falsas alarmas por frames sueltos)
+- Infracción confirmada solo después de varios segundos sin EPP (sin falsas alarmas por frames sueltos)
 - Soporte para múltiples cámaras simultáneas (webcam, archivo de video, RTSP, HTTP)
-- Zonas configurables: define áreas donde se requiere EPP o zonas de no acceso
-- Captura de evidencia: snapshot y clip de video por cada violación
+- Zonas configurables: áreas donde se requiere EPP o zonas de acceso restringido
+- Evidencia automática: captura de imagen y clip de video por cada infracción
+- Etiquetas en español sobre cada trabajador detectado (Casco, Chaleco, Mascarilla)
+
+### Alertas de voz por tipo de infracción
+- Suena `sin_casco.mp3` cuando se detecta un trabajador sin casco
+- Suena `sin_chaleco.mp3` cuando falta el chaleco
+- Suena `sin_barbijo.mp3` cuando falta la mascarilla
+- Suena `sin_epp_completo.mp3` cuando faltan dos o más elementos
+- Cola de reproducción: los sonidos no se superponen, suenan uno a la vez
+- Cooldown de 15 segundos por tipo para evitar repetición excesiva
+- Botón ON/OFF en el dashboard para activar o desactivar las alertas de voz
+- Compatible con todos los navegadores (Windows, Linux, Mac)
 
 ### Monitor de audio — Emergencias
 - Escucha el micrófono en tiempo real
@@ -20,19 +31,24 @@ Sistema de vigilancia industrial con inteligencia artificial. Detecta en tiempo 
 - Clasificación semántica con YAMNet (Google) — distingue el tipo de sonido
 - Guarda un clip de audio WAV de ~5 segundos por cada emergencia (3s antes + 2s después)
 - Página de Emergencias dedicada con reproductor de audio integrado
+- Badge en el menú con contador de emergencias sin revisar
 
-### Dashboard web
+### Dashboard web — completamente en español
 - Vista en vivo de todas las cámaras con anotaciones de EPP
-- Página de Violaciones con historial, snapshots y clips de video
+- Página de Infracciones con historial, capturas y clips de video
 - Página de Emergencias con historial de alertas de audio y reproductor WAV
-- Analytics: tasa de cumplimiento, heatmap por hora/día, estadísticas por cámara
+- Analíticas: tasa de cumplimiento, heatmap por hora/día, estadísticas por cámara
 - Reportes diarios y semanales imprimibles
+- Botón "Iniciar todas" y "Detener todas" las cámaras con un solo click
 - WebSocket para actualizaciones en tiempo real sin recargar la página
-- Funciona en móvil
+- Funciona en móvil y tablet
+- Conexión remota desde celular o laptop via QR
 
-### Alertas
-- Webhook configurable (Slack, Discord, JSON genérico)
-- API REST completa
+### Configuración
+- Grabación de clips desactivable (requiere alertas de voz activas como condición)
+- Sensibilidad, cooldown y umbral de volumen configurables por cámara y micrófono
+- Webhook configurable (Telegram, Slack, Discord, JSON genérico)
+- API REST completa con documentación interactiva en `/docs`
 
 ---
 
@@ -61,23 +77,32 @@ ppe-guard serve
 
 Abrir **http://localhost:8000**
 
+Para acceder desde otros dispositivos en la misma red:
+```bash
+ppe-guard serve --host 0.0.0.0
+```
+
 ---
 
 ## Uso rápido
 
 ### Agregar una cámara
-1. Settings → Cameras → Add Camera
-2. Source: `0` para webcam, ruta a video, o URL RTSP
-3. Start
+1. Configuración → Cámaras → Agregar cámara
+2. Fuente: `0` para webcam, ruta a video, o URL RTSP
+3. Iniciar
+
+### Activar alertas de voz
+1. Click en el botón 🔔 en la barra lateral
+2. Las alertas suenan automáticamente cuando se detecta una infracción
 
 ### Activar monitor de audio
 1. Audio → Start microphone monitor
-2. Seleccionar micrófono
+2. Seleccionar micrófono y activar YAMNet para clasificación semántica
 3. Start listening
 
-### Ver emergencias
-- Sección **Emergencias** en el menú lateral
-- Cada evento muestra tipo, hora, confianza y reproductor de audio
+### Ver infracciones y emergencias
+- **Infracciones** — historial de EPP faltante con capturas y clips de video
+- **Emergencias** — eventos de audio detectados con reproductor WAV
 
 ---
 
@@ -96,8 +121,11 @@ Abrir **http://localhost:8000**
 | Evento | Tipo |
 |---|---|
 | Grito, alarido | `scream` |
+| Grito de niño | `scream` |
+| Llanto | `scream` |
 | Explosión, detonación | `explosion` |
 | Disparo | `explosion` |
+| Fuegos artificiales | `explosion` |
 | Ruido fuerte genérico | `loud` |
 
 ---
@@ -106,18 +134,21 @@ Abrir **http://localhost:8000**
 
 ```
 src/ppe_guard/
-  audio.py        monitor de audio, detección y grabación de clips WAV
-  camera.py       captura de video, detección YOLO, compliance
-  compliance.py   lógica de EPP por trabajador, zonas, violaciones
-  detector.py     wrapper YOLO + tracker
-  storage.py      SQLite: violaciones, emergencias, evidencia, analytics
-  alerts.py       webhook de alertas
+  audio.py              monitor de audio, detección y grabación de clips WAV
+  camera.py             captura de video, detección YOLO, compliance
+  compliance.py         lógica de EPP por trabajador, zonas, infracciones
+  detector.py           wrapper YOLO + tracker (etiquetas en español)
+  storage.py            SQLite: infracciones, emergencias, evidencia, analytics
+  alerts.py             webhook de alertas
   server/
     api_audio.py          endpoints del monitor de audio
     api_emergencies.py    endpoints de emergencias
     api_cameras.py        endpoints de cámaras
-    api_violations.py     endpoints de violaciones
-    static/               dashboard (HTML, CSS, JS vanilla)
+    api_violations.py     endpoints de infracciones
+    static/
+      sounds/             audios de alerta por tipo de EPP faltante
+      js/views/           vistas del dashboard (español)
+      css/app.css         estilos del dashboard
 ```
 
 ---
@@ -129,6 +160,7 @@ src/ppe_guard/
 | Backend | Python, FastAPI, Uvicorn |
 | Detección visual | Ultralytics YOLO + ByteTrack |
 | Detección de audio | sounddevice + YAMNet (TensorFlow Hub) |
+| Alertas de voz | Web Audio API (navegador) |
 | Base de datos | SQLite |
-| Frontend | HTML, CSS, JavaScript (sin frameworks) |
+| Frontend | HTML, CSS, JavaScript (sin frameworks, sin build step) |
 | Comunicación en vivo | WebSocket |
