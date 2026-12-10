@@ -117,7 +117,7 @@ def report_text(report: dict, site: str | None = None, camera: str | None = None
     period = f"día {start}" if days == 1 else f"semana desde {start} ({days} días)"
     lines = [f"📋 Reporte de cumplimiento EPP — {site or 'Sitio'}",
              f"Período: {period} · {camera or 'todas las cámaras'}", "",
-             f"• Violaciones: {t['violations']} ({t['ppe']} EPP · {t['zone']} zona restringida)",
+             f"• Infracciones: {t['violations']} ({t['ppe']} EPP · {t['zone']} zona restringida)",
              f"• Cumplimiento: {_pct(t['compliance_rate'])}",
              f"• Revisadas: {_pct(t['acknowledged_rate'])}"]
     missing = [f"{_ITEM_ES.get(k, k)} {n}" for k, n in report.get("by_item", {}).items() if n]
@@ -125,7 +125,7 @@ def report_text(report: dict, site: str | None = None, camera: str | None = None
         lines.append(f"• Faltó: {', '.join(missing)}")
     top = [c for c in report.get("by_camera", []) if c.get("violations")][:3]
     if top:
-        lines.append("• Cámaras con más violaciones: "
+        lines.append("• Cámaras con más infracciones: "
                      + ", ".join(f"{c['camera_name']} ({c['violations']})" for c in top))
     if public_url:
         lines += ["", f"Ver reporte completo: {public_url}/#/reports"]

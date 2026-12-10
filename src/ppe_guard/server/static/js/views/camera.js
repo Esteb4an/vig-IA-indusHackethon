@@ -52,7 +52,7 @@ export async function mount(main, [id]) {
           </section>
         </div>
         <section class="card">
-          <div class="card-head"><h2>${icon("alert")}Violaciones recientes</h2><a class="small muted" href="#/violations?camera_id=${cam.id}">Ver todas</a></div>
+          <div class="card-head"><h2>${icon("alert")}Infracciones recientes</h2><a class="small muted" href="#/violations?camera_id=${cam.id}">Ver todas</a></div>
           <div id="recent"></div>
         </section>
       </div>`);

@@ -25,7 +25,7 @@ export async function refreshBadge() {
     b.hidden = !s.unacknowledged;
     b.textContent = s.unacknowledged > 999 ? "999+" : s.unacknowledged;
     $("#sb-cams").textContent = `${s.cameras_running}/${s.cameras_total} cámaras en vivo`;
-    $("#sb-open").textContent = s.ongoing ? `${s.ongoing} violación${s.ongoing > 1 ? "es" : ""} abierta${s.ongoing > 1 ? "s" : ""}` : "Sin violaciones abiertas";
+    $("#sb-open").textContent = s.ongoing ? `${s.ongoing} infracción${s.ongoing > 1 ? "es" : ""} abierta${s.ongoing > 1 ? "s" : ""}` : "Sin infracciones abiertas";
     $("#sb-alert-wrap").classList.toggle("on", s.ongoing > 0);
     $("#statusbar").classList.toggle("alarm", s.ongoing > 0);
     $("#sb-rate").textContent = s.compliance_today === null ? "Cumplimiento –" : `Cumplimiento ${(s.compliance_today * 100).toFixed(1)}%`;

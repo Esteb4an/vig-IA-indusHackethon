@@ -61,7 +61,7 @@ export function kpi({ label, value, sub = "", icon: ic = "", tone = "", alert = 
 
 export const ITEM_LABEL = { helmet: "Casco", vest: "Chaleco", mask: "Mascarilla" };
 export const STATE_LABEL = {
-  compliant: "Cumple", pending: "Verificando", violation: "Violación", unknown: "No visible", unmonitored: "Sin EPP requerido aquí",
+  compliant: "Cumple", pending: "Verificando", violation: "Infracción", unknown: "No visible", unmonitored: "Sin EPP requerido aquí",
 };
 
 export function fmtTime(ts, opts = {}) {

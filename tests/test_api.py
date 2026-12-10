@@ -225,7 +225,7 @@ def test_report_to_telegram(client, monkeypatch):
     method, payload = sent[0]
     assert method == "sendMessage" and payload["chat_id"] == "42"
     assert "Reporte de cumplimiento EPP — Planta 1" in payload["text"]
-    assert "Violaciones: 0" in payload["text"] and "7 días" in payload["text"]
+    assert "Infracciones: 0" in payload["text"] and "7 días" in payload["text"]
 
 
 def test_violation_alert_sends_photo(monkeypatch):

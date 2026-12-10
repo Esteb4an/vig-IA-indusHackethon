@@ -42,16 +42,16 @@ function reportDoc(r, f, cams) {
       </header>
 
       <div class="kpis">
-        ${kpi({ label: "Violaciones", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} EPP · ${fmtNum(t.zone)} zona restringida` })}
+        ${kpi({ label: "Infracciones", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} EPP · ${fmtNum(t.zone)} zona restringida` })}
         ${kpi({ label: "Tasa de cumplimiento", value: fmtPct(t.compliance_rate), icon: "shield", sub: `${fmtNum(t.worker_hours)} horas-trabajador monitorizadas` })}
         ${kpi({ label: "Duración mediana", value: fmtDuration(t.median_duration), icon: "timer", sub: `promedio ${fmtDuration(t.avg_duration)}` })}
-        ${kpi({ label: "Revisadas", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "de las violaciones" })}
+        ${kpi({ label: "Revisadas", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "de las infracciones" })}
       </div>
 
       ${r.days > 1 ? html`<h2>Violations per day</h2><div class="legend">${SERIES.map((s) => html`<span><i style="background:${s.color}"></i>${s.label}</span>`)}</div><div id="r-daily"></div>` : ""}
 
       <h2>By camera</h2>
-      ${r.by_camera.length ? html`<table><thead><tr><th>Cámara</th><th class="num">Violaciones</th><th class="num">Horas-trabajador</th><th class="num">Cumplimiento</th></tr></thead>
+      ${r.by_camera.length ? html`<table><thead><tr><th>Cámara</th><th class="num">Infracciones</th><th class="num">Horas-trabajador</th><th class="num">Cumplimiento</th></tr></thead>
         <tbody>${r.by_camera.map((c) => html`<tr><td>${c.camera_name}</td><td class="num">${c.violations}</td><td class="num">${c.worker_hours}</td><td class="num">${fmtPct(c.compliance_rate)}</td></tr>`)}</tbody></table>`
         : html`<p class="muted">Sin actividad de cámaras en este período.</p>`}
 
@@ -65,7 +65,7 @@ function reportDoc(r, f, cams) {
       <h2>All violations (${items.length}${r.violations.total > items.length ? ` of ${r.violations.total}` : ""})</h2>
       ${items.length ? html`<table><thead><tr><th>Hora</th><th>Cámara</th><th>Trabajador</th><th>Qué</th><th class="num">Duración</th><th>Revisado</th><th>Nota</th></tr></thead>
         <tbody>${items.map((v) => html`<tr><td>${fmtTime(v.started_at, { full: true })}</td><td>${v.camera_name}</td><td>${workerName(v.worker_key)}</td><td>${violationTitle(v)}</td><td class="num">${fmtDuration(v.duration)}</td><td>${v.acknowledged ? "Sí" : "No"}</td><td class="note">${v.note || ""}</td></tr>`)}</tbody></table>`
-        : html`<p class="muted">Sin violaciones en este período.</p>`}
+        : html`<p class="muted">Sin infracciones en este período.</p>`}
 
       <div class="sig"><div>Reviewed by</div><div>Date and signature</div></div>
       <footer>Detections are made by a computer vision model and can be wrong. Snapshots and clips are the evidence; check them before acting.</footer>

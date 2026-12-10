@@ -84,7 +84,7 @@ export async function openViolation(id, { onChange } = {}) {
   });
   $("#del", d).addEventListener("click", async () => {
     d.close();
-    if (!(await confirmDialog("¿Eliminar violación?", "Las capturas y el clip también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
+    if (!(await confirmDialog("¿Eliminar infracción?", "Las capturas y el clip también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
     try { await api(`/api/violations/${id}`, { method: "DELETE" }); toast("Eliminada"); refreshBadge(); onChange?.(); } catch (e) { errorToast(e); }
   });
 }
@@ -191,10 +191,10 @@ export async function mount(main, [openId], query) {
     const b = e.target.closest("[data-bulk]");
     if (!b) return;
     const action = b.dataset.bulk;
-    if (action === "delete" && !(await confirmDialog(`¿Eliminar ${selected.size} violación(es)?`, "Sus capturas y clips también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
+    if (action === "delete" && !(await confirmDialog(`¿Eliminar ${selected.size} infracción(es)?`, "Sus capturas y clips también se eliminan. Esta acción no se puede deshacer.", "Eliminar"))) return;
     try {
       const r = await api("/api/violations/bulk", { method: "POST", body: { ids: [...selected], action } });
-      toast(`${r.affected} violación(es) actualizada(s)`);
+      toast(`${r.affected} infracción(es) actualizada(s)`);
       selected.clear();
       refreshBadge();
       load();

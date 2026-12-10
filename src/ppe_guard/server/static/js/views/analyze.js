@@ -9,8 +9,8 @@ function jobRow(j, selected) {
   const [cls, label] = STATUS[j.status] || ["", j.status];
   const summary = j.status === "done" && j.result
     ? j.kind === "image"
-      ? `${j.result.counts.workers} trabajador(es), ${j.result.counts.violations} violación(es)`
-      : `${fmtDuration(j.result.duration)} · ${j.result.violations.length} violation(s)`
+      ? `${j.result.counts.workers} trabajador(es), ${j.result.counts.violations} infracción(es)`
+      : `${fmtDuration(j.result.duration)} · ${j.result.violations.length} infracción(es)`
     : j.status === "failed" ? j.error : "";
   return html`<div class="job ${selected ? "selected" : ""}" data-job="${j.id}">
     ${icon(j.kind === "image" ? "image" : "film")}
@@ -38,7 +38,7 @@ function imageResult(j) {
   const verdict = r.counts.violations
     ? html`<div class="notice bad">${icon("alert")}<span><b>${r.counts.violations} trabajador(es) sin EPP requerido.</b> Requerido: ${r.required.map((i) => ITEM_LABEL[i]).join(", ")}.</span></div>`
     : r.counts.workers
-      ? html`<div class="notice info">${icon("check")}<span><b>Sin violaciones.</b> ${r.counts.unknown ? `${r.counts.unknown} trabajador(es) con un elemento no visible.` : "Todos los trabajadores llevan el EPP requerido."}</span></div>`
+      ? html`<div class="notice info">${icon("check")}<span><b>Sin infracciones.</b> ${r.counts.unknown ? `${r.counts.unknown} trabajador(es) con un elemento no visible.` : "Todos los trabajadores llevan el EPP requerido."}</span></div>`
       : html`<div class="notice info">${icon("image")}<span>No se detectaron trabajadores en esta imagen.</span></div>`;
   return html`
     <div class="stack">
@@ -59,7 +59,7 @@ function videoResult(j) {
   return html`
     <div class="stack">
       <div class="kpis" style="margin:0">
-        ${kpi({ label: "Violaciones", value: r.violations.length, icon: "alert", alert: r.violations.length > 0, sub: `${r.workers_seen} trabajador(es) seguidos` })}
+        ${kpi({ label: "Infracciones", value: r.violations.length, icon: "alert", alert: r.violations.length > 0, sub: `${r.workers_seen} trabajador(es) seguidos` })}
         ${kpi({ label: "Tasa de cumplimiento", value: fmtPct(r.compliance_rate), icon: "shield", sub: "del tiempo del trabajador" })}
         ${kpi({ label: "Video", value: fmtDuration(r.duration), icon: "film", sub: `${r.frames} frames a ${r.fps} fps` })}
         ${kpi({ label: "Procesamiento", value: r.processing_fps, icon: "gauge", sub: `frames por segundo · ${r.weights}` })}

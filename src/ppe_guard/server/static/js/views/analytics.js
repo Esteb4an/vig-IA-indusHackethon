@@ -58,7 +58,7 @@ export async function mount(main, _params, query) {
       ${kpi({ label: "Infracciones", value: fmtNum(t.violations), icon: "alert", sub: `${fmtNum(t.ppe)} EPP · ${fmtNum(t.zone)} zona restringida` })}
       ${kpi({ label: "Tasa de cumplimiento", value: fmtPct(t.compliance_rate), tone: rateClass(t.compliance_rate), icon: "shield", sub: `en ${fmtNum(t.worker_hours)} horas-trabajador` })}
       ${kpi({ label: "Duración típica", value: fmtDuration(t.median_duration), icon: "timer", sub: `mediana · promedio ${fmtDuration(t.avg_duration)}` })}
-      ${kpi({ label: "Revisadas", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "de las violaciones en este período" })}
+      ${kpi({ label: "Revisadas", value: fmtPct(t.acknowledged_rate, 0), icon: "circle-check", sub: "de las infracciones en este período" })}
       ${kpi({ label: "Pico de trabajadores", value: fmtNum(t.peak_workers), icon: "users", sub: "en una cámara a la vez" })}`);
 
     const labels = a.daily.map((d) => shortDate(d.date));

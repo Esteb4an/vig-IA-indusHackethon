@@ -223,7 +223,7 @@ window.addEventListener("hashchange", route);
       const b = $("#badge-emergencies");
       if (b) { b.hidden = false; b.textContent = parseInt(b.textContent || "0") + 1; }
     }
-    // Reproducir sonido al abrir una violación de EPP
+    // Reproducir sonido al abrir una infracción de EPP
     if (m.type === "violation" && m.event === "opened" && m.violation?.kind === "ppe") {
       playViolationSound(m.violation.missing);
     }

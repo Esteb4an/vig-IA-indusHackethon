@@ -23,21 +23,21 @@ const PAGES = {
   general: () => formPage("General", "Detalles del sitio y cuánto tiempo se conservan los datos.", html`
     <div class="field-grid">
       <label class="field">Nombre del sitio<input name="general.site_name" maxlength="80" required pattern=".*\\S.*" title="Escribe al menos una letra o dígito"><span class="hint">Se muestra en el menú lateral, reportes y alertas.</span></label>
-      ${num("storage.retention_days", "Conservar violaciones (días)", 'min="0" max="3650" step="1"', "0 conserva todo. Las violaciones más antiguas se eliminan cada hora.")}
+      ${num("storage.retention_days", "Conservar infracciones (días)", 'min="0" max="3650" step="1"', "0 conserva todo. Las infracciones más antiguas se eliminan cada hora.")}
       ${num("analysis.max_upload_mb", "Tamaño máximo de subida para Analizar (MB)", 'min="1" max="10000" step="1"')}
       ${num("analysis.keep_jobs", "Resultados de análisis a conservar", 'min="1" max="500" step="1"')}
     </div>`),
-  detection: (models) => formPage("Detección y reglas de EPP", "Qué cuenta como violación y cómo corre el modelo. Los cambios se aplican a las cámaras activas en un segundo, excepto el modelo, que requiere reiniciar la cámara.", html`
+  detection: (models) => formPage("Detección y reglas de EPP", "Qué cuenta como infracción y cómo corre el modelo. Los cambios se aplican a las cámaras activas en un segundo, excepto el modelo, que requiere reiniciar la cámara.", html`
     <h3>EPP requerido</h3>
     <div class="row" style="gap:26px">${check("compliance.required_ppe.helmet", raw('<span class="row-tight" style="gap:8px"><svg class="sign"><use href="#i-sign-helmet"/></svg>Casco</span>'))}${check("compliance.required_ppe.vest", raw('<span class="row-tight" style="gap:8px"><svg class="sign"><use href="#i-sign-vest"/></svg>Chaleco</span>'))}${check("compliance.required_ppe.mask", raw('<span class="row-tight" style="gap:8px"><svg class="sign"><use href="#i-sign-mask"/></svg>Mascarilla</span>'))}</div>
     <p class="muted small">Las zonas EPP en una cámara pueden sobreescribir esto para su área.</p>
     <h3>Tiempos</h3>
     <div class="field-grid">
-      ${num("compliance.violation_delay", "Demora de violación (s)", 'min="0" max="60" step="any"', "Cuánto tiempo debe parecer que falta un elemento antes de abrir una violación.")}
-      ${num("compliance.clear_after", "Cerrar después de (s)", 'min="0" max="300" step="any"', "En cumplimiento este tiempo y la violación se cierra.")}
+      ${num("compliance.violation_delay", "Demora de infracción (s)", 'min="0" max="60" step="any"', "Cuánto tiempo debe parecer que falta un elemento antes de abrir una infracción.")}
+      ${num("compliance.clear_after", "Cerrar después de (s)", 'min="0" max="300" step="any"', "En cumplimiento este tiempo y la infracción se cierra.")}
       ${num("compliance.lost_timeout", "Olvidar trabajador después de (s)", 'min="0.1" max="300" step="any"', "Fuera de vista este tiempo y el trabajador se descarta.")}
       ${num("compliance.snapshot_interval", "Captura cada (s)", 'min="1" max="3600" step="1"')}
-      ${num("compliance.max_snapshots", "Máx. capturas por violación", 'min="1" max="100" step="1"')}
+      ${num("compliance.max_snapshots", "Máx. capturas por infracción", 'min="1" max="100" step="1"')}
       ${num("compliance.min_overlap", "Superposición para asignar EPP", 'min="0.05" max="1" step="any"', "Porcentaje del cuadro de EPP que debe estar dentro de la persona.")}
     </div>
     ${check("compliance.treat_unseen_as_missing", "Modo estricto", "Un elemento requerido que no se puede ver cuenta como faltante.")}
@@ -54,8 +54,8 @@ const PAGES = {
       ${num("detection.max_fps", "FPS máx. por cámara", 'min="1" max="120" step="1"', "Limita el uso de GPU/CPU.")}
     </div>
     ${check("detection.hivis_check", "Confirmar chaleco por color", "Si el modelo dice \"sin chaleco\" pero el torso es tela fluorescente naranja o amarilla, se cuenta como chaleco puesto.")}`),
-  recording: () => formPage("Grabación", "Clips de video cortos guardados con cada violación, junto a sus capturas.", html`
-    ${check("recording.clips", "Guardar un clip con cada violación", "Incluye unos segundos antes de que comenzara la violación.")}
+  recording: () => formPage("Grabación", "Clips de video cortos guardados con cada infracción, junto a sus capturas.", html`
+    ${check("recording.clips", "Guardar un clip con cada infracción", "Incluye unos segundos antes de que comenzara la infracción.")}
     <div class="field-grid">
       ${num("recording.pre_seconds", "Segundos antes", 'min="0" max="30" step="1"')}
       ${num("recording.max_seconds", "Clip más largo (s)", 'min="2" max="120" step="1"')}
@@ -63,7 +63,7 @@ const PAGES = {
       ${num("recording.max_width", "Ancho del clip (px)", 'min="320" max="1920" step="16"')}
     </div>
     <p class="muted small" id="codec"></p>`),
-  alerts: () => formPage("Alertas", "Notifica cuando se abre una violación de EPP o una emergencia de audio: Telegram, Slack, Discord o cualquier webhook.", html`
+  alerts: () => formPage("Alertas", "Notifica cuando se abre una infracción de EPP o una emergencia de audio: Telegram, Slack, Discord o cualquier webhook.", html`
     <section class="subsection">
       <header class="subsection-head"><h3>${icon("bell")}Telegram</h3><span class="pill" id="tg-state">No configurado</span></header>
       <ol class="steps">
@@ -159,7 +159,7 @@ async function camerasPage(el) {
       const cam = cams.find((c) => c.id === tr.dataset.id);
       $("[data-edit]", tr).addEventListener("click", () => cameraDialog(cam, draw));
       $("[data-del]", tr).addEventListener("click", async () => {
-        if (!(await confirmDialog(`¿Eliminar ${cam.name}?`, "La cámara y sus zonas se eliminan. Las violaciones registradas se conservan.", "Eliminar"))) return;
+        if (!(await confirmDialog(`¿Eliminar ${cam.name}?`, "La cámara y sus zonas se eliminan. Las infracciones registradas se conservan.", "Eliminar"))) return;
         try { await api(`/api/cameras/${cam.id}`, { method: "DELETE" }); toast("Cámara eliminada"); draw(); } catch (err) { errorToast(err); }
       });
     });
