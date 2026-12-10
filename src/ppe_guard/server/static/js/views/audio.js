@@ -4,10 +4,10 @@ import { bus } from "../store.js";
 
 // ---- helpers -------------------------------------------------------------------------
 
-function kindBadge(kind) {
-  if (kind === "scream")    return html`<span class="pill bad">🗣 Grito</span>`;
-  if (kind === "explosion") return html`<span class="pill bad">💥 Explosión</span>`;
-  return html`<span class="pill warn">🔊 Ruido fuerte</span>`;
+function kindBadge(kind, label) {
+  if (kind === "scream")    return html`<span class="pill bad">🗣 Grito — ${label}</span>`;
+  if (kind === "explosion") return html`<span class="pill bad">💥 Explosión — ${label}</span>`;
+  return html`<span class="pill warn">🔊 Ruido fuerte${label ? ` — ${label}` : ""}</span>`;
 }
 
 function statusDot(status) {
@@ -197,7 +197,7 @@ export async function mount(el) {
     row.className = "audio-event-row new";
     row.innerHTML = html`
       <span class="audio-event-time">${fmtTime(ev.started_at)}</span>
-      ${kindBadge(ev.kind)}
+      ${kindBadge(ev.kind, ev.label)}
       <span class="audio-event-label">${ev.label}</span>
       <span class="audio-event-meta mono">${(ev.confidence * 100).toFixed(0)}% · ${ev.rms.toFixed(3)}</span>
     `.__raw;

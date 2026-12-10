@@ -71,10 +71,20 @@ def message_text(settings: AlertSettings, event: dict, site: str | None = None) 
     kind = event.get("kind")
     head = [f"🏢 Sitio: {site}"] if site else []
     if kind == "audio":
-        what = ", ".join(event.get("missing") or []) or "sonido de emergencia"
-        lines = ["🚨 ALERTA DE EMERGENCIA — Sonido detectado", "", *head,
+        audio_kind = event.get("audio_kind", "loud")
+        label = ", ".join(event.get("missing") or []) or "sonido de emergencia"
+        if audio_kind == "scream":
+            header = "🗣️ ALERTA DE EMERGENCIA — Grito / llamado de auxilio"
+            icon_kind = "🗣️"
+        elif audio_kind == "explosion":
+            header = "💥 ALERTA DE EMERGENCIA — Explosión / detonación"
+            icon_kind = "💥"
+        else:
+            header = "🔊 ALERTA DE EMERGENCIA — Ruido fuerte detectado"
+            icon_kind = "🔊"
+        lines = [header, "", *head,
                  f"🎙️ Micrófono: {event['camera_name']}",
-                 f"🔊 Detectado: {what}", f"🕒 Hora: {when}", "",
+                 f"{icon_kind} Tipo de sonido: {label}", f"🕒 Hora: {when}", "",
                  "Revise el área de inmediato."]
     elif kind == "zone":
         lines = ["⛔ ALERTA DE SEGURIDAD — Ingreso a zona restringida", "", *head,

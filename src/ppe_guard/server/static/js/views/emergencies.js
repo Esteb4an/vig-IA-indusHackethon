@@ -13,7 +13,7 @@ function kindIcon(kind) {
 function kindBadge(kind, label) {
   if (kind === "scream")    return html`<span class="pill bad">🗣 Grito — ${label}</span>`;
   if (kind === "explosion") return html`<span class="pill bad">💥 Explosión — ${label}</span>`;
-  return html`<span class="pill warn">🔊 Ruido fuerte — ${label}</span>`;
+  return html`<span class="pill warn">🔊 Ruido fuerte${label ? ` — ${label}` : ""}</span>`;
 }
 
 function confidenceBar(v) {
